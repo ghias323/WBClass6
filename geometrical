@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DualView Studio — CGP KS2 Maths SAT Buster Whiteboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom scrollbar & whiteboard canvas styling */
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    .board-grid {
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    .dark .board-grid {
+      background-image:
+        linear-gradient(to right, rgba(71, 85, 105, 0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(71, 85, 105, 0.22) 1px, transparent 1px);
+    }
+
+    .solution-card {
+      touch-action: none;
+      user-select: none;
+      transition: box-shadow 0.15s ease;
+    }
+
+    .solution-card.dragging {
+      z-index: 60 !important;
+      box-shadow: 0 22px 40px -12px rgba(15, 23, 42, 0.35);
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased overflow-hidden">
+  <!-- App Shell -->
+  <div id="app" class="flex flex-col h-screen w-screen overflow-hidden">
+    <!-- Top Header -->
+    <header class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0 z-30">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-600 text-white font-bold shadow-sm shrink-0">
+          DV
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">DualView Studio</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 text-[11px] font-medium rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70">
+              CGP KS2 SAT Buster
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            Geometry, Measures &amp; Statistics • Interactive Whiteboard (pp. 22–44)
+          </p>
+        </div>
+      </div>
+
+      <!-- Header Controls -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Topic Functions Dropdown -->
+        <div class="relative">
+          <select
+            id="topicFunctionsSelect"
+            aria-label="Book Topic Functions"
+            class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+          >
+            <option value="">Topic Functions…</option>
+            <option value="scales">Reading Scales (pp. 22–23)</option>
+            <option value="time">Time &amp; Timetables (pp. 24–27)</option>
+            <option value="money">Money &amp; Change (p. 28)</option>
+            <option value="perimeter">Perimeter &amp; Area (pp. 29–33)</option>
+            <option value="volume">Volume of Cuboids (p. 34)</option>
+            <option value="stats">Tables, Charts &amp; Graphs (pp. 35–40)</option>
+            <option value="mean">Mean &amp; Pie Charts (pp. 41–43)</option>
+          </select>
+        </div>
+
+        <!-- Scoresheet Drawer Button -->
+        <button
+          id="openScoresheetBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg bg-amber-500 hover:bg-amber-600 text-white shadow-sm transition cursor-pointer"
+        >
+          <span>Scoresheet</span>
+          <span id="headerScoreBadge" class="px-1.5 py-0.5 text-[11px] rounded-md bg-black/20 font-mono">0/215</span>
+        </button>
+
+        <!-- Theme Toggle -->
+        <button
+          id="themeToggleBtn"
+          type="button"
+          title="Toggle Light/Dark Mode"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+        >
+          <span id="themeIcon">🌙</span>
+          <span id="themeLabel" class="hidden md:inline">Dark</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Page Selector Bar (pp. 22–44) -->
+    <div class="flex items-center justify-between gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 shrink-0 z-20">
+      <div id="pageSelectorBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-1">
+        <!-- Populated by JS -->
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0 pl-2 border-l border-slate-200 dark:border-slate-700">
+        <button
+          id="loadPageSolutionsBtn"
+          type="button"
+          class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition cursor-pointer whitespace-nowrap"
+        >
+          Load Page Solutions
+        </button>
+        <button
+          id="loadAllSolutionsBtn"
+          type="button"
+          class="hidden sm:inline-flex px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition cursor-pointer whitespace-nowrap"
+        >
+          Load All (22–44)
+        </button>
+        <button
+          id="clearSolutionsBtn"
+          type="button"
+          class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800 transition cursor-pointer whitespace-nowrap"
+        >
+          Clear Solutions
+        </button>
+      </div>
+    </div>
+
+    <!-- Main DualView Workspace -->
+    <main class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+      <!-- Left Pane: Question Reference & Step-by-Step Guide -->
+      <section class="w-full lg:w-[390px] xl:w-[430px] h-[42%] lg:h-full flex flex-col bg-white dark:bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 shrink-0 overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="currentPageBadge" class="px-2 py-0.5 text-xs font-bold rounded-md bg-indigo-100 text-indigo-800 dark:bg-indigo-900/70 dark:text-indigo-200">
+                Page 22
+              </span>
+              <span id="currentTopicLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                Reading Scales
+              </span>
+            </div>
+            <h2 id="currentPageTitle" class="text-sm font-bold mt-1">Reading Scales — Mass, Height &amp; Volume</h2>
+          </div>
+          <span id="questionCountPill" class="text-[11px] font-mono px-2 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            0 Qs
+          </span>
+        </div>
+
+        <div id="questionListPanel" class="flex-1 overflow-y-auto p-3.5 space-y-3">
+          <!-- Populated by JS -->
+        </div>
+      </section>
+
+      <!-- Right Pane: Interactive Whiteboard -->
+      <section class="flex-1 flex flex-col min-h-0 min-w-0 relative bg-white dark:bg-slate-950">
+        <!-- Whiteboard Toolbar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-50/90 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 z-20 shrink-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button data-tool="pen" class="tool-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white shadow-sm cursor-pointer">
+              ✏️ Pen
+            </button>
+            <button data-tool="eraser" class="tool-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">
+              🧽 Eraser
+            </button>
+
+            <div class="h-5 w-px bg-slate-300 dark:bg-slate-700 mx-0.5"></div>
+
+            <!-- Color Swatches -->
+            <button data-color="#0f172a" aria-label="Slate Black" class="color-swatch w-5 h-5 rounded-full bg-slate-900 ring-2 ring-indigo-500 cursor-pointer"></button>
+            <button data-color="#2563eb" aria-label="Blue" class="color-swatch w-5 h-5 rounded-full bg-blue-600 cursor-pointer"></button>
+            <button data-color="#dc2626" aria-label="Red" class="color-swatch w-5 h-5 rounded-full bg-red-600 cursor-pointer"></button>
+            <button data-color="#059669" aria-label="Emerald" class="color-swatch w-5 h-5 rounded-full bg-emerald-600 cursor-pointer"></button>
+
+            <input id="penSizeInput" type="range" min="1" max="10" value="3" title="Brush Size" class="w-16 accent-indigo-600 cursor-pointer ml-1" />
+
+            <div class="h-5 w-px bg-slate-300 dark:bg-slate-700 mx-0.5"></div>
+
+            <!-- Arithmetic Helpers -->
+            <button id="longDivBtn" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200 border border-amber-200 dark:border-amber-800 cursor-pointer">
+              ➗ Long Div
+            </button>
+            <button id="quickDivBtn" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-200 border border-sky-200 dark:border-sky-800 cursor-pointer">
+              ⚡ Quick Div
+            </button>
+            <button id="multiplyBtn" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-200 border border-purple-200 dark:border-purple-800 cursor-pointer">
+              ✖️ Multiply
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button id="undoInkBtn" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">
+              ↩ Undo
+            </button>
+            <button id="clearInkBtn" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-rose-50 hover:text-rose-700 cursor-pointer">
+              🗑 Clear Ink
+            </button>
+          </div>
+        </div>
+
+        <!-- Board Surface -->
+        <div id="boardContainer" class="relative flex-1 w-full h-full board-grid overflow-hidden">
+          <!-- Drawing Canvas -->
+          <canvas id="boardCanvas" class="absolute inset-0 w-full h-full z-10 cursor-crosshair"></canvas>
+
+          <!-- Draggable Solution Cards Overlay -->
+          <div id="solutionOverlay" class="absolute inset-0 z-20 pointer-events-none overflow-auto">
+            <!-- Cards injected here (pointer-events-auto on each card) -->
+          </div>
+
+          <!-- Toast / Status Banner -->
+          <div id="boardToast" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-xl bg-slate-900/95 text-white text-xs font-medium shadow-xl border border-slate-700">
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Decimal Arithmetic Calculator Modal -->
+  <div id="calcModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+        <h3 id="calcTitle" class="text-sm font-bold">Decimal Arithmetic</h3>
+        <button id="closeCalcBtn" type="button" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-lg leading-none cursor-pointer">&times;</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Value A (decimals ok)</label>
+            <input id="calcA" type="text" value="18.6" class="w-full px-3 py-2 text-sm font-mono rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Value B (decimals ok)</label>
+            <input id="calcB" type="text" value="4" class="w-full px-3 py-2 text-sm font-mono rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="calcRunBtn" type="button" class="flex-1 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">
+            Calculate &amp; Show Steps
+          </button>
+          <button id="calcStampBtn" type="button" class="px-3 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">
+            + Pin to Board
+          </button>
+        </div>
+        <div id="calcOutput" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-mono whitespace-pre-line leading-relaxed min-h-[110px]">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scoresheet (/215) Drawer -->
+  <div id="scoresheetDrawer" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex justify-end">
+    <div class="w-full max-w-lg bg-white dark:bg-slate-900 h-full shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+        <div>
+          <h3 class="text-base font-bold">SAT Buster Scoresheet (/215)</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Track your marks across Sections 1, 2 &amp; 3</p>
+        </div>
+        <button id="closeScoresheetBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-sm font-semibold cursor-pointer">Close</button>
+      </div>
+      <div id="scoresheetBody" class="flex-1 overflow-y-auto p-4 space-y-2.5">
+        <!-- Populated by JS -->
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 flex items-center justify-between">
+        <div>
+          <div class="text-xs text-slate-500 dark:text-slate-400">Total Book Score</div>
+          <div id="scoresheetTotalDisplay" class="text-lg font-extrabold font-mono text-indigo-600 dark:text-indigo-400">0 / 215</div>
+        </div>
+        <button id="resetScoresBtn" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border border-rose-200 dark:border-rose-800 cursor-pointer">
+          Reset Scores
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. COMPLETE PAGE SOLUTIONS DATA (Pages 22–44)
+      // =========================================================================
+      const PAGES_DATA = [
+        {
+          page: 22,
+          topic: 'Reading Scales',
+          category: 'scales',
+          title: 'Reading Scales — Mass, Height & Volume',
+          questions: [
+            {
+              id: '22-1a',
+              label: 'Q1a (Height)',
+              prompt: 'How tall is Sasha, in centimetres?',
+              answer: '44 cm',
+              steps: ['Each major mark is 20 cm with 4 intervals (5 cm each).', 'The dotted line sits just below 45 cm at 44 cm.']
+            },
+            {
+              id: '22-1b',
+              label: 'Q1b (Mass)',
+              prompt: 'What is Sasha’s mass, in kilograms?',
+              answer: '3.5 kg',
+              steps: ['Between 3 kg and 4 kg there are 10 divisions (0.1 kg each).', 'The arrow points halfway at 3.5 kg.']
+            },
+            {
+              id: '22-2',
+              label: 'Q2 (Gravy Jug)',
+              prompt: 'Division value & gravy volume in ml.',
+              answer: '20 ml per division',
+              steps: ['100 ml spans 5 small divisions → 100 ÷ 5 = 20 ml.', 'Read up from the base line using 20 ml steps.']
+            },
+            {
+              id: '22-3',
+              label: 'Q3 (Rice & Peas)',
+              prompt: 'Mark 150 g (cross) and 375 g (arrow).',
+              answer: '150 g & 375 g',
+              steps: ['Each interval between 100 g marks is 50 g.', '150 g is halfway between 100 g and 200 g; 375 g is ¾ between 300 g and 400 g.']
+            }
+          ]
+        },
+        {
+          page: 23,
+          topic: 'Reading Scales',
+          category: 'scales',
+          title: 'Reading Scales — Length & Hamsters',
+          questions: [
+            {
+              id: '23-4',
+              label: 'Q4 (Leaf)',
+              prompt: 'How long is this leaf to the nearest cm?',
+              answer: '9 cm',
+              steps: ['Aligns from 0 cm to ~8.6 cm.', 'Rounded to the nearest whole cm = 9 cm.']
+            },
+            {
+              id: '23-5',
+              label: 'Q5 (Coins)',
+              prompt: 'Division value & mass of coins.',
+              answer: '0.2 kg; 3.8 kg',
+              steps: ['5 divisions per 1 kg → 1 ÷ 5 = 0.2 kg.', 'Pointer is 1 division before 4 kg → 3.8 kg.']
+            },
+            {
+              id: '23-6',
+              label: 'Q6 (Hamsters)',
+              prompt: 'Hamster A, Hamster B & combined mass.',
+              answer: '125 g, 275 g (Total 400 g)',
+              steps: ['Hamster A = 125 g; Hamster B = 275 g.', 'Total = 125 + 275 = 400 g (0.4 kg).']
+            }
+          ]
+        },
+        {
+          page: 24,
+          topic: 'Time',
+          category: 'time',
+          title: 'Time Units, Clocks & Duration',
+          questions: [
+            {
+              id: '24-1',
+              label: 'Q1 (Units)',
+              prompt: 'Complete time unit facts.',
+              answer: '24 hrs, minutes, minute, 120 mins',
+              steps: ['1 day = 24 hours; 1 hour = 60 minutes; 1 minute = 60 seconds.', '2 hours = 2 × 60 = 120 minutes.']
+            },
+            {
+              id: '24-2',
+              label: 'Q2 (24-hr Clock)',
+              prompt: 'Clock shows 50 past 8 (8:50).',
+              answer: '08:50 (am) / 20:50 (pm)',
+              steps: ['Hour hand just before 9; minute hand on 10 (50 mins).', 'Add 12 hours for evening → 20:50.']
+            },
+            {
+              id: '24-3',
+              label: 'Q3 (Words)',
+              prompt: 'Write 17:36 in words.',
+              answer: 'Twenty-four to six (5:36 pm)',
+              steps: ['17:36 = 5:36 pm.', '60 − 36 = 24 minutes to 6.']
+            },
+            {
+              id: '24-4',
+              label: 'Q4 (Film)',
+              prompt: 'Starts 10 am, 3 hours long.',
+              answer: '1 pm',
+              steps: ['10:00 am + 3 hours = 13:00 = 1:00 pm.']
+            }
+          ]
+        },
+        {
+          page: 25,
+          topic: 'Time',
+          category: 'time',
+          title: 'Time Zones & Bus Timetable',
+          questions: [
+            {
+              id: '25-5',
+              label: 'Q5 (Time Zone)',
+              prompt: 'Watch 06:15 vs airport clock.',
+              answer: '5 hrs (am) / 17 hrs (pm)',
+              steps: ['Compare 06:15 with 11:15 (5 hours ahead).', 'In the evening, 5 + 12 = 17 hours ahead.']
+            },
+            {
+              id: '25-6',
+              label: 'Q6 (Timetable)',
+              prompt: '50-min bus journey & Saturday stay.',
+              answer: '12:10, 13:00, 16:05; 8h 55m',
+              steps: ['11:20+50m=12:10; 13:50−50m=13:00; 15:15+50m=16:05.', '09:40 to 18:35 = 8 hours 55 minutes.']
+            }
+          ]
+        },
+        {
+          page: 26,
+          topic: 'Time',
+          category: 'time',
+          title: 'Race Times & Sleep Duration',
+          questions: [
+            {
+              id: '26-7',
+              label: 'Q7 (Race)',
+              prompt: 'Rita 2h 05m vs Sanjeev 2.5h.',
+              answer: 'Rita',
+              steps: ['2h 05m = 125 mins; 2.5h = 150 mins.', 'Smaller time = faster driver → Rita.']
+            },
+            {
+              id: '26-8',
+              label: 'Q8 (Sleep)',
+              prompt: 'Lesley vs Ron sleep duration.',
+              answer: '9h 10m; Lesley',
+              steps: ['Lesley: 21:45 to 06:55 = 9h 10m.', 'Ron: 21:30 to 06:20 = 8h 50m → Lesley.']
+            }
+          ]
+        },
+        {
+          page: 27,
+          topic: 'Time',
+          category: 'time',
+          title: 'Night Shift & Train Timetable',
+          questions: [
+            {
+              id: '27-9',
+              label: 'Q9 (Shift)',
+              prompt: '20:15 to 06:45 minus 35m break.',
+              answer: '9 hours 55 minutes',
+              steps: ['Total span = 10h 30m.', 'Subtract 35m break = 9h 55m.']
+            },
+            {
+              id: '27-10',
+              label: 'Q10 (Trains)',
+              prompt: '1737 Medway, Benenden–Hemsted, latest depart.',
+              answer: '1749; 20 mins; 1628',
+              steps: ['1737 train reaches Medway at 1749.', '1623 − 1603 = 20 mins. Latest before 17:20 is 17:14 (leaves 1628).']
+            }
+          ]
+        },
+        {
+          page: 28,
+          topic: 'Money',
+          category: 'money',
+          title: 'Money Conversions, Totals & Change',
+          questions: [
+            {
+              id: '28-1',
+              label: 'Q1 (Pounds→Pence)',
+              prompt: 'Convert £8.08, £14.90, £0.02.',
+              answer: '808p, 1490p, 2p',
+              steps: ['Multiply pounds by 100: 8.08→808p, 14.90→1490p, 0.02→2p.']
+            },
+            {
+              id: '28-2',
+              label: 'Q2 (Trish & Jen)',
+              prompt: '£3.49 + 38p and £5.16 − 62p.',
+              answer: '£3.87 and £4.54',
+              steps: ['3.49 + 0.38 = £3.87.', '5.16 − 0.62 = £4.54.']
+            },
+            {
+              id: '28-3',
+              label: 'Q3 (Café Order)',
+              prompt: '1 chips + 3 sausages + 4 colas; change from £10.',
+              answer: '£5.55; Change £4.45',
+              steps: ['0.80 + (3×1.25) + (4×0.25) = 0.80 + 3.75 + 1.00 = £5.55.', '10.00 − 5.55 = £4.45.']
+            }
+          ]
+        },
+        {
+          page: 29,
+          topic: 'Perimeter and Area',
+          category: 'perimeter',
+          title: 'Measuring Perimeter & Shaded Grid Area',
+          questions: [
+            {
+              id: '29-1',
+              label: 'Q1 (Hexagon)',
+              prompt: 'Perimeter of hexagon to nearest cm.',
+              answer: '≈ 24 cm (scale-dependent)',
+              steps: ['Measure all 6 outer edges in cm and sum them.']
+            },
+            {
+              id: '29-2',
+              label: 'Q2 (Rectangle)',
+              prompt: '6 cm by 3 cm rectangle.',
+              answer: '18 cm',
+              steps: ['P = 2 × (6 + 3) = 18 cm.']
+            },
+            {
+              id: '29-3',
+              label: 'Q3 (Square)',
+              prompt: 'Square with 6.2 cm sides.',
+              answer: '24.8 cm',
+              steps: ['P = 4 × 6.2 = 24.8 cm.']
+            },
+            {
+              id: '29-4',
+              label: 'Q4 (Shaded Grid)',
+              prompt: 'Area of shaded polygon on 1 cm grid.',
+              answer: '20 cm²',
+              steps: ['Count full 1 cm² squares plus half-square triangles = 20 cm².']
+            }
+          ]
+        },
+        {
+          page: 30,
+          topic: 'Perimeter and Area',
+          category: 'perimeter',
+          title: 'Grid Areas & Rectangle Formula',
+          questions: [
+            {
+              id: '30-5',
+              label: 'Q5 (Draw 15 cm²)',
+              prompt: 'Draw any shape with area 15 cm².',
+              answer: 'e.g. 5 × 3 rectangle',
+              steps: ['Any combination of squares/triangles totaling 15 cm².']
+            },
+            {
+              id: '30-6',
+              label: 'Q6 (Equal Areas)',
+              prompt: 'Three shapes with equal area.',
+              answer: 'A, C, F',
+              steps: ['Compare composite grid areas for A–F; A, C, and F match.']
+            },
+            {
+              id: '30-7',
+              label: 'Q7 (Rectangle)',
+              prompt: 'Measure length × width for area.',
+              answer: 'Area = length × width',
+              steps: ['Measure with a ruler in cm, then multiply width × length.']
+            }
+          ]
+        },
+        {
+          page: 31,
+          topic: 'Perimeter and Area',
+          category: 'perimeter',
+          title: 'Compound L-Shape & Missing Side',
+          questions: [
+            {
+              id: '31-8',
+              label: 'Q8 (Compound)',
+              prompt: 'Perimeter & area of joined rectangles.',
+              answer: 'P = 34 cm; A = 54 cm²',
+              steps: ['Sum outer sides for perimeter; split into two rectangles and add areas.']
+            },
+            {
+              id: '31-9',
+              label: 'Q9 (Missing Width)',
+              prompt: 'Length 5 m, perimeter 18 m → area.',
+              answer: '20 m²',
+              steps: ['Half perimeter = 9 m → width = 9 − 5 = 4 m.', 'Area = 5 × 4 = 20 m².']
+            }
+          ]
+        },
+        {
+          page: 32,
+          topic: 'Perimeter and Area',
+          category: 'perimeter',
+          title: 'Field Perimeter, Envelope & Rooms',
+          questions: [
+            {
+              id: '32-10',
+              label: 'Q10 (Field)',
+              prompt: '250 m × 400 m field; Zoe runs 1000 m.',
+              answer: 'No (Perimeter = 1300 m)',
+              steps: ['P = 2 × (250 + 400) = 1300 m.', '1000 m < 1300 m, so not all the way round.']
+            },
+            {
+              id: '32-11',
+              label: 'Q11 (Envelope)',
+              prompt: '15×12 cm minus 4×2 cm stamp.',
+              answer: '172 cm²',
+              steps: ['15 × 12 = 180 cm²; 4 × 2 = 8 cm².', '180 − 8 = 172 cm².']
+            },
+            {
+              id: '32-12',
+              label: 'Q12 (Garden)',
+              prompt: 'Width 9 m, perimeter 46 m → length.',
+              answer: '14 m',
+              steps: ['Half perimeter = 23 m; 23 − 9 = 14 m.']
+            },
+            {
+              id: '32-13',
+              label: 'Q13 (Rooms)',
+              prompt: 'Bedroom P=22, w=4 → area; hall w=2 → len.',
+              answer: '28 m²; Hall length 14 m',
+              steps: ['Bedroom length = 11 − 4 = 7 m → Area = 28 m².', 'Hall length = 28 ÷ 2 = 14 m.']
+            }
+          ]
+        },
+        {
+          page: 33,
+          topic: 'Perimeter and Area',
+          category: 'perimeter',
+          title: 'Parallelograms, Triangles & Rods',
+          questions: [
+            {
+              id: '33-14',
+              label: 'Q14 (Parallelogram)',
+              prompt: 'Base 10 mm, height 4 mm.',
+              answer: '40 mm²',
+              steps: ['Area = base × height = 10 × 4 = 40 mm².']
+            },
+            {
+              id: '33-15',
+              label: 'Q15 (Triangle)',
+              prompt: 'Base 30 cm, height 20 cm.',
+              answer: '300 cm²',
+              steps: ['Area = ½ × 30 × 20 = 300 cm².']
+            },
+            {
+              id: '33-16',
+              label: 'Q16 (Rods)',
+              prompt: 'Four 25 cm rods shape area.',
+              answer: 'Check diagram / composite',
+              steps: ['Use base × height or split into rectangles/triangles as shown.']
+            }
+          ]
+        },
+        {
+          page: 34,
+          topic: 'Volume',
+          category: 'volume',
+          title: 'Volume of Cubes & Cuboids',
+          questions: [
+            {
+              id: '34-1',
+              label: 'Q1 (Unit Cubes)',
+              prompt: 'Count cubes (1 cube = 1 cm³).',
+              answer: '7 cm³',
+              steps: ['Bottom layer: 5 cubes; vertical stack: 2 extra cubes → 7 cm³.']
+            },
+            {
+              id: '34-2',
+              label: 'Q2 (Block)',
+              prompt: '10 cm × 8 cm × 3 cm.',
+              answer: '240 cm³',
+              steps: ['V = 10 × 8 × 3 = 240 cm³.']
+            },
+            {
+              id: '34-3',
+              label: 'Q3 (Sculpture)',
+              prompt: '5×8×2 m minus 1×5×2 m hole.',
+              answer: '70 m³',
+              steps: ['Outer = 5 × 8 × 2 = 80 m³.', 'Hole = 1 × 5 × 2 = 10 m³ → 80 − 10 = 70 m³.']
+            }
+          ]
+        },
+        {
+          page: 35,
+          topic: 'Tables, Charts and Graphs',
+          category: 'stats',
+          title: 'Bar Graphs — Favourite Animals & Hair',
+          questions: [
+            {
+              id: '35-1',
+              label: 'Q1 (Animals)',
+              prompt: 'tiger 6, dog 18, panda 2, rabbit 11, sheep 8.',
+              answer: 'Bars plotted to table',
+              steps: ['Plot each bar height accurately on the vertical axis.']
+            },
+            {
+              id: '35-2',
+              label: 'Q2 (Hair Colour)',
+              prompt: 'Red, brown−blond diff, 4× black.',
+              answer: '15; 10 more; grey',
+              steps: ['Red = 15; Brown(35) − Blond(25) = 10.', '4 × Black(10) = 40 → grey.']
+            }
+          ]
+        },
+        {
+          page: 36,
+          topic: 'Tables, Charts and Graphs',
+          category: 'stats',
+          title: 'Pictograms & Bar Charts (1 Egg = 2 Birds)',
+          questions: [
+            {
+              id: '36-3',
+              label: 'Q3 (Birds)',
+              prompt: 'Sparrow 9, Robin 3, Pigeon 12, Goose 6, Seagull 5.',
+              answer: 'Total = 35 birds',
+              steps: ['9 + 3 + 12 + 6 + 5 = 35 birds.', 'Draw half-egg for odd counts (Robin, Seagull).']
+            }
+          ]
+        },
+        {
+          page: 37,
+          topic: 'Tables, Charts and Graphs',
+          category: 'stats',
+          title: 'Line Graphs — Texts & Heart Rate',
+          questions: [
+            {
+              id: '37-4',
+              label: 'Q4 (Texts)',
+              prompt: 'Nov texts, peak month, Sept−Oct.',
+              answer: '150; Dec; 200',
+              steps: ['Nov = 150; max at Dec (400); 300 − 100 = 200.']
+            },
+            {
+              id: '37-5',
+              label: 'Q5 (Heart Rate)',
+              prompt: 'At 3 mins; time to reach 100 bpm.',
+              answer: '90 bpm; 4 minutes',
+              steps: ['Read (3, 90) and (4, 100) from the curve.']
+            }
+          ]
+        },
+        {
+          page: 38,
+          topic: 'Tables, Charts and Graphs',
+          category: 'stats',
+          title: 'Plotting Line Graphs & Tally Charts',
+          questions: [
+            {
+              id: '38-6',
+              label: 'Q6 (Sunflower)',
+              prompt: 'Plot (0,0), (5,10), (10,20), (15,25), (20,30), (25,40), (30,45).',
+              answer: 'Line graph plotted',
+              steps: ['Label Day (0–30) on x-axis and Height (0–45 cm) on y-axis.']
+            },
+            {
+              id: '38-7',
+              label: 'Q7 (Stars)',
+              prompt: 'Tally frequencies, best day, stars to 50.',
+              answer: 'Check total; 50 − total',
+              steps: ['Convert tallies to numbers, find max day, subtract from 50.']
+            }
+          ]
+        },
+        {
+          page: 39,
+          topic: 'Tables, Charts and Graphs',
+          category: 'stats',
+          title: 'Comparison Line Graphs & Pie Charts',
+          questions: [
+            {
+              id: '39-8',
+              label: 'Q8 (Temperatures)',
+              prompt: 'April hotter city; July diff (Rome − Cape Town).',
+              answer: 'Cape Town; 10 °C',
+              steps: ['April: Cape Town (25°C) > Rome (20°C).', 'July: 25°C − 15°C = 10 °C.']
+            },
+            {
+              id: '39-9',
+              label: 'Q9 (Colours, n=60)',
+              prompt: 'Red, green, blue & blue fraction.',
+              answer: 'Blue ≈ 1/3 (20 people)',
+              steps: ['Use sector angles/ticks out of 60 people.']
+            }
+          ]
+        },
+        {
+          page: 40,
+          topic: 'Tables, Charts and Graphs',
+          category: 'stats',
+          title: 'Constructing Pie Charts (n = 180)',
+          questions: [
+            {
+              id: '40-10',
+              label: 'Q10 (Fruit Angles)',
+              prompt: '1 person = 2°. Apple 100°, Banana, Pear, Orange.',
+              answer: '40°, 28°, 192°',
+              steps: ['Banana: 20×2°=40°; Pear: 14×2°=28°; Orange: 96×2°=192°.', 'Check sum: 100 + 40 + 28 + 192 = 360°.']
+            }
+          ]
+        },
+        {
+          page: 41,
+          topic: 'Analysing Data',
+          category: 'mean',
+          title: 'Mean of Ages & Spelling Test Groups',
+          questions: [
+            {
+              id: '41-1',
+              label: 'Q1 (Ages)',
+              prompt: 'Mean of 2, 4, 5, 9, 10.',
+              answer: '6',
+              steps: ['(2 + 4 + 5 + 9 + 10) ÷ 5 = 30 ÷ 5 = 6.']
+            },
+            {
+              id: '41-2',
+              label: 'Q2 (Spelling)',
+              prompt: 'Mean of Group A & Group B.',
+              answer: 'A: 3.0; B: 2.0 (Group A)',
+              steps: ['Group A: 30 ÷ 10 = 3.0.', 'Group B: 20 ÷ 10 = 2.0 → Group A greatest.']
+            }
+          ]
+        },
+        {
+          page: 42,
+          topic: 'Analysing Data',
+          category: 'mean',
+          title: 'Missing Value Mean & Ice Cream Mean',
+          questions: [
+            {
+              id: '42-3',
+              label: 'Q3 (TV Hours)',
+              prompt: 'Mean 3 over 5 days; Mon 4, Tue 2, Thu 1, Fri 5.',
+              answer: '3 hours',
+              steps: ['Target sum = 3 × 5 = 15.', '15 − (4 + 2 + 1 + 5) = 3 hours.']
+            },
+            {
+              id: '42-4',
+              label: 'Q4 (Ice Creams)',
+              prompt: 'Mean of 70, 55, 65, 10.',
+              answer: '50 ice creams',
+              steps: ['(70 + 55 + 65 + 10) ÷ 4 = 200 ÷ 4 = 50.']
+            }
+          ]
+        },
+        {
+          page: 43,
+          topic: 'Analysing Data',
+          category: 'mean',
+          title: 'Shoe Size Mean & Travel Pie Chart',
+          questions: [
+            {
+              id: '43-5',
+              label: 'Q5 (Shoe Sizes)',
+              prompt: '5 friends, mean = 3.',
+              answer: 'Sum = 15 (e.g. 2,2,3,4,4)',
+              steps: ['Mean 3 × 5 = 15. Check each option’s sum.']
+            },
+            {
+              id: '43-6',
+              label: 'Q6 (Travel)',
+              prompt: 'Bus = 4 (¼ of circle) → walk & total.',
+              answer: 'Walk = 4; Total = 16',
+              steps: ['Bus is a 90° quarter (4 students) → total = 16.', 'Walk is also a quarter = 4; cycle is half = 8.']
+            }
+          ]
+        },
+        {
+          page: 44,
+          topic: 'Scoresheet',
+          category: 'stats',
+          title: 'Book Scoresheet Summary (/215)',
+          questions: [
+            {
+              id: '44-total',
+              label: 'Total Marks',
+              prompt: 'Section 1 (81) + Section 2 (94) + Section 3 (40).',
+              answer: '215 marks',
+              steps: ['Open the Scoresheet drawer to enter and save your marks per topic.']
+            }
+          ]
+        }
+      ];
+
+      const SCORESHEET_ITEMS = [
+        { key: 's1_2d', label: 'S1: 2D Shapes', max: 13 },
+        { key: 's1_circles', label: 'S1: Circles', max: 14 },
+        { key: 's1_3d', label: 'S1: 3D Shapes', max: 11 },
+        { key: 's1_angles', label: 'S1: Angles', max: 16 },
+        { key: 's1_calc', label: 'S1: Angle Calculations', max: 17 },
+        { key: 's1_coords', label: 'S1: Coordinates', max: 19 },
+        { key: 's1_sym', label: 'S1: Symmetry', max: 4 },
+        { key: 's1_trans', label: 'S1: Translation & Reflection', max: 17 },
+        { key: 's2_units', label: 'S2: Units', max: 29 },
+        { key: 's2_scales', label: 'S2: Reading Scales', max: 11 },
+        { key: 's2_time', label: 'S2: Time', max: 18 },
+        { key: 's2_money', label: 'S2: Money', max: 17 },
+        { key: 's2_perim', label: 'S2: Perimeter & Area', max: 25 },
+        { key: 's2_vol', label: 'S2: Volume', max: 14 },
+        { key: 's3_charts', label: 'S3: Tables, Charts & Graphs', max: 29 },
+        { key: 's3_mean', label: 'S3: Analysing Data', max: 11 }
+      ];
+
+      // =========================================================================
+      // 2. STATE & SAFE STORAGE
+      // =========================================================================
+      const state = {
+        currentPage: 22,
+        tool: 'pen',
+        color: '#0f172a',
+        size: 3,
+        calcMode: 'longDiv',
+        scores: {},
+        cards: [],
+        inkHistory: []
+      };
+
+      function loadScores() {
+        try {
+          const raw = localStorage.getItem('sat_buster_scores_v1');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') state.scores = parsed;
+          }
+        } catch (_e) {
+          state.scores = {};
+        }
+      }
+
+      function saveScores() {
+        try {
+          localStorage.setItem('sat_buster_scores_v1', JSON.stringify(state.scores));
+        } catch (_e) {
+          // Ignore storage quota errors
+        }
+      }
+
+      // =========================================================================
+      // 3. DOM REFERENCES (WITH NULL GUARDS)
+      // =========================================================================
+      const pageSelectorBar = document.getElementById('pageSelectorBar');
+      const currentPageBadge = document.getElementById('currentPageBadge');
+      const currentTopicLabel = document.getElementById('currentTopicLabel');
+      const currentPageTitle = document.getElementById('currentPageTitle');
+      const questionCountPill = document.getElementById('questionCountPill');
+      const questionListPanel = document.getElementById('questionListPanel');
+      const solutionOverlay = document.getElementById('solutionOverlay');
+      const boardContainer = document.getElementById('boardContainer');
+      const boardCanvas = document.getElementById('boardCanvas');
+      const boardToast = document.getElementById('boardToast');
+      const ctx = boardCanvas ? boardCanvas.getContext('2d') : null;
+
+      function showToast(msg) {
+        if (!boardToast) return;
+        boardToast.textContent = msg;
+        boardToast.classList.remove('hidden');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => boardToast.classList.add('hidden'), 2400);
+      }
+
+      function getPageData(pageNum) {
+        return PAGES_DATA.find((p) => p.page === pageNum) || PAGES_DATA[0];
+      }
+
+      // =========================================================================
+      // 4. THEME TOGGLE
+      // =========================================================================
+      function applyTheme(isDark) {
+        document.documentElement.classList.toggle('dark', isDark);
+        const icon = document.getElementById('themeIcon');
+        const label = document.getElementById('themeLabel');
+        if (icon) icon.textContent = isDark ? '☀️' : '🌙';
+        if (label) label.textContent = isDark ? 'Light' : 'Dark';
+        if (state.tool === 'pen' && state.color === (isDark ? '#0f172a' : '#f8fafc')) {
+          state.color = isDark ? '#f8fafc' : '#0f172a';
+        }
+      }
+
+      // =========================================================================
+      // 5. PAGE SELECTOR & QUESTION LIST
+      // =========================================================================
+      function renderPageSelector() {
+        if (!pageSelectorBar) return;
+        pageSelectorBar.innerHTML = '';
+        PAGES_DATA.forEach((p) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const active = p.page === state.currentPage;
+          btn.className = active
+            ? 'px-2.5 py-1 text-xs font-bold rounded-lg bg-indigo-600 text-white shrink-0 cursor-pointer'
+            : 'px-2.5 py-1 text-xs font-medium rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-700 shrink-0 cursor-pointer';
+          btn.textContent = p.page === 44 ? 'p.44 ★' : `p.${p.page}`;
+          btn.addEventListener('click', () => selectPage(p.page));
+          pageSelectorBar.appendChild(btn);
+        });
+      }
+
+      function renderQuestionList() {
+        const pageObj = getPageData(state.currentPage);
+        if (currentPageBadge) currentPageBadge.textContent = `Page ${pageObj.page}`;
+        if (currentTopicLabel) currentTopicLabel.textContent = pageObj.topic;
+        if (currentPageTitle) currentPageTitle.textContent = pageObj.title;
+        if (questionCountPill) questionCountPill.textContent = `${pageObj.questions.length} Qs`;
+        if (!questionListPanel) return;
+
+        questionListPanel.innerHTML = '';
+        pageObj.questions.forEach((q, idx) => {
+          const card = document.createElement('div');
+          card.className = 'p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 space-y-1.5';
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">${q.label}</span>
+              <button type="button" data-qid="${q.id}" class="pin-q-btn text-[11px] font-semibold px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 cursor-pointer">
+                + Pin Card
+              </button>
+            </div>
+            <p class="text-xs text-slate-700 dark:text-slate-300 font-medium">${q.prompt}</p>
+            <div class="text-xs font-bold text-emerald-700 dark:text-emerald-400">Answer: ${q.answer}</div>
+            <ul class="text-[11px] text-slate-500 dark:text-slate-400 list-disc pl-4 space-y-0.5">
+              ${q.steps.map((s) => `<li>${s}</li>`).join('')}
+            </ul>
+          `;
+          const pinBtn = card.querySelector('.pin-q-btn');
+          if (pinBtn) {
+            pinBtn.addEventListener('click', () => {
+              spawnSolutionCard(pageObj, q, idx);
+              showToast(`Pinned ${q.label} (p.${pageObj.page})`);
+            });
+          }
+          questionListPanel.appendChild(card);
+        });
+      }
+
+      function selectPage(pageNum) {
+        state.currentPage = pageNum;
+        renderPageSelector();
+        renderQuestionList();
+      }
+
+      // =========================================================================
+      // 6. DRAGGABLE SOLUTION CARDS ON WHITEBOARD OVERLAY
+      // =========================================================================
+      function spawnSolutionCard(pageObj, q, indexOffset = 0, customPos = null) {
+        if (!solutionOverlay) return;
+        const containerRect = boardContainer ? boardContainer.getBoundingClientRect() : { width: 800, height: 600 };
+        const cols = Math.max(1, Math.floor((containerRect.width - 40) / 290));
+        const col = indexOffset % cols;
+        const row = Math.floor(indexOffset / cols);
+
+        const x = customPos ? customPos.x : 20 + col * 284 + (state.cards.length % 3) * 8;
+        const y = customPos ? customPos.y : 20 + (row % 3) * 168;
+
+        const cardId = `card-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const cardEl = document.createElement('div');
+        cardEl.id = cardId;
+        cardEl.className = 'solution-card pointer-events-auto absolute w-[268px] rounded-xl bg-white/95 dark:bg-slate-900/95 border border-indigo-200 dark:border-indigo-800 shadow-lg overflow-hidden';
+        cardEl.style.left = `${Math.max(8, Math.min(x, Math.max(16, containerRect.width - 280)))}px`;
+        cardEl.style.top = `${Math.max(8, Math.min(y, Math.max(16, containerRect.height - 140)))}px`;
+
+        cardEl.innerHTML = `
+          <div class="card-drag-handle flex items-center justify-between px-3 py-1.5 bg-indigo-600 text-white text-xs font-bold cursor-grab active:cursor-grabbing">
+            <span>p.${pageObj.page} • ${q.label}</span>
+            <button type="button" class="card-close-btn text-white/80 hover:text-white font-bold px-1 cursor-pointer" title="Remove card">&times;</button>
+          </div>
+          <div class="p-3 space-y-1.5 text-xs">
+            <div class="font-semibold text-slate-800 dark:text-slate-100">${q.prompt}</div>
+            <div class="px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold">
+              ${q.answer}
+            </div>
+            <div class="text-[11px] text-slate-600 dark:text-slate-400 leading-snug">
+              ${q.steps.join(' ')}
+            </div>
+          </div>
+        `;
+
+        const closeBtn = cardEl.querySelector('.card-close-btn');
+        if (closeBtn) {
+          closeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            cardEl.remove();
+            state.cards = state.cards.filter((c) => c !== cardId);
+          });
+        }
+
+        // Pointer drag support (mouse + touch)
+        const handle = cardEl.querySelector('.card-drag-handle');
+        let dragging = false;
+        let offsetX = 0;
+        let offsetY = 0;
+
+        if (handle) {
+          handle.addEventListener('pointerdown', (e) => {
+            if (e.target === closeBtn) return;
+            dragging = true;
+            cardEl.classList.add('dragging');
+            const rect = cardEl.getBoundingClientRect();
+            offsetX = e.clientX - rect.left;
+            offsetY = e.clientY - rect.top;
+            handle.setPointerCapture(e.pointerId);
+          });
+
+          handle.addEventListener('pointermove', (e) => {
+            if (!dragging || !solutionOverlay) return;
+            const overlayRect = solutionOverlay.getBoundingClientRect();
+            const nextX = e.clientX - overlayRect.left - offsetX;
+            const nextY = e.clientY - overlayRect.top - offsetY;
+            cardEl.style.left = `${Math.max(0, nextX)}px`;
+            cardEl.style.top = `${Math.max(0, nextY)}px`;
+          });
+
+          const endDrag = () => {
+            if (!dragging) return;
+            dragging = false;
+            cardEl.classList.remove('dragging');
+          };
+          handle.addEventListener('pointerup', endDrag);
+          handle.addEventListener('pointercancel', endDrag);
+        }
+
+        solutionOverlay.appendChild(cardEl);
+        state.cards.push(cardId);
+      }
+
+      function loadPageSolutionsOnBoard(pageNum) {
+        clearSolutionsOverlay(false);
+        const pageObj = getPageData(pageNum);
+        pageObj.questions.forEach((q, idx) => spawnSolutionCard(pageObj, q, idx));
+        showToast(`Loaded ${pageObj.questions.length} solution card(s) for page ${pageObj.page}`);
+      }
+
+      function loadAllPagesSolutionsOnBoard() {
+        clearSolutionsOverlay(false);
+        let idx = 0;
+        PAGES_DATA.forEach((pageObj) => {
+          pageObj.questions.forEach((q) => {
+            spawnSolutionCard(pageObj, q, idx++);
+          });
+        });
+        showToast(`Loaded all ${idx} solution cards (pp. 22–44)`);
+      }
+
+      function clearSolutionsOverlay(notify = true) {
+        if (solutionOverlay) solutionOverlay.innerHTML = '';
+        state.cards = [];
+        if (notify) showToast('Cleared solution cards');
+      }
+
+      // =========================================================================
+      // 7. INTERACTIVE CANVAS (PEN, ERASER, UNDO, RESIZE)
+      // =========================================================================
+      function resizeCanvasPreserveInk() {
+        if (!boardCanvas || !boardContainer || !ctx) return;
+        const rect = boardContainer.getBoundingClientRect();
+        const w = Math.max(1, Math.floor(rect.width));
+        const h = Math.max(1, Math.floor(rect.height));
+
+        let snapshot = null;
+        if (boardCanvas.width > 0 && boardCanvas.height > 0) {
+          try {
+            snapshot = ctx.getImageData(0, 0, boardCanvas.width, boardCanvas.height);
+          } catch (_e) {
+            snapshot = null;
+          }
+        }
+
+        boardCanvas.width = w;
+        boardCanvas.height = h;
+        if (snapshot) {
+          ctx.putImageData(snapshot, 0, 0);
+        }
+      }
+
+      function saveInkSnapshot() {
+        if (!boardCanvas || !ctx) return;
+        try {
+          const snap = ctx.getImageData(0, 0, boardCanvas.width, boardCanvas.height);
+          state.inkHistory.push(snap);
+          if (state.inkHistory.length > 25) state.inkHistory.shift();
+        } catch (_e) {
+          // Ignore if canvas empty
+        }
+      }
+
+      function setupDrawing() {
+        if (!boardCanvas || !ctx) return;
+        let drawing = false;
+        let lastX = 0;
+        let lastY = 0;
+
+        const getPos = (e) => {
+          const rect = boardCanvas.getBoundingClientRect();
+          return {
+            x: e.clientX - rect.left,
+            y: e.clientY - rect.top
+          };
+        };
+
+        boardCanvas.addEventListener('pointerdown', (e) => {
+          saveInkSnapshot();
+          drawing = true;
+          const pos = getPos(e);
+          lastX = pos.x;
+          lastY = pos.y;
+          boardCanvas.setPointerCapture(e.pointerId);
+        });
+
+        boardCanvas.addEventListener('pointermove', (e) => {
+          if (!drawing) return;
+          const pos = getPos(e);
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          if (state.tool === 'eraser') {
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.lineWidth = state.size * 6;
+            ctx.strokeStyle = 'rgba(0,0,0,1)';
+          } else {
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.lineWidth = state.size;
+            ctx.strokeStyle = state.color;
+          }
+          ctx.beginPath();
+          ctx.moveTo(lastX, lastY);
+          ctx.lineTo(pos.x, pos.y);
+          ctx.stroke();
+          ctx.restore();
+          lastX = pos.x;
+          lastY = pos.y;
+        });
+
+        const stopDraw = () => {
+          drawing = false;
+        };
+        boardCanvas.addEventListener('pointerup', stopDraw);
+        boardCanvas.addEventListener('pointercancel', stopDraw);
+      }
+
+      // =========================================================================
+      // 8. DECIMAL ARITHMETIC MODAL (LONG DIV, QUICK DIV, MULTIPLY)
+      // =========================================================================
+      const calcModal = document.getElementById('calcModal');
+      const calcTitle = document.getElementById('calcTitle');
+      const calcA = document.getElementById('calcA');
+      const calcB = document.getElementById('calcB');
+      const calcOutput = document.getElementById('calcOutput');
+
+      function openCalc(mode) {
+        state.calcMode = mode;
+        if (calcTitle) {
+          calcTitle.textContent =
+            mode === 'multiply'
+              ? 'Decimal Multiplication'
+              : mode === 'quickDiv'
+              ? 'Quick Decimal Division'
+              : 'Long Division (Decimal Support)';
+        }
+        if (calcModal) calcModal.classList.remove('hidden');
+        runCalc();
+      }
+
+      function runCalc() {
+        if (!calcA || !calcB || !calcOutput) return;
+        const a = parseFloat(calcA.value);
+        const b = parseFloat(calcB.value);
+        if (!Number.isFinite(a) || !Number.isFinite(b)) {
+          calcOutput.textContent = 'Please enter valid decimal numbers.';
+          return;
+        }
+        if (state.calcMode === 'multiply') {
+          const prod = Number((a * b).toFixed(6));
+          calcOutput.textContent = `${a} × ${b} = ${prod}\nCheck: ${a} × ${Math.floor(b)} + ${a} × ${(b - Math.floor(b)).toFixed(4)}`;
+        } else {
+          if (b === 0) {
+            calcOutput.textContent = 'Cannot divide by zero.';
+            return;
+          }
+          const quot = Number((a / b).toFixed(6));
+          const rem = Number((a - Math.trunc(a / b) * b).toFixed(6));
+          calcOutput.textContent =
+            state.calcMode === 'quickDiv'
+              ? `${a} ÷ ${b} = ${quot}`
+              : `Long Division: ${a} ÷ ${b}\nQuotient: ${quot}\nInteger-part remainder: ${rem}`;
+        }
+      }
+
+      // =========================================================================
+      // 9. SCORESHEET (/215) DRAWER
+      // =========================================================================
+      const scoresheetDrawer = document.getElementById('scoresheetDrawer');
+      const scoresheetBody = document.getElementById('scoresheetBody');
+      const scoresheetTotalDisplay = document.getElementById('scoresheetTotalDisplay');
+      const headerScoreBadge = document.getElementById('headerScoreBadge');
+
+      function updateScoreTotals() {
+        let total = 0;
+        SCORESHEET_ITEMS.forEach((item) => {
+          const val = Number(state.scores[item.key] || 0);
+          total += Number.isFinite(val) ? val : 0;
+        });
+        if (scoresheetTotalDisplay) scoresheetTotalDisplay.textContent = `${total} / 215`;
+        if (headerScoreBadge) headerScoreBadge.textContent = `${total}/215`;
+      }
+
+      function renderScoresheet() {
+        if (!scoresheetBody) return;
+        scoresheetBody.innerHTML = '';
+        SCORESHEET_ITEMS.forEach((item) => {
+          const current = state.scores[item.key] ?? '';
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700';
+          row.innerHTML = `
+            <span class="text-xs font-medium">${item.label}</span>
+            <div class="flex items-center gap-1.5">
+              <input type="number" min="0" max="${item.max}" value="${current}" class="w-16 px-2 py-1 text-xs font-mono text-right rounded-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600" />
+              <span class="text-xs font-mono text-slate-500">/ ${item.max}</span>
+            </div>
+          `;
+          const input = row.querySelector('input');
+          if (input) {
+            input.addEventListener('change', () => {
+              let v = parseInt(input.value, 10);
+              if (!Number.isFinite(v) || v < 0) v = 0;
+              if (v > item.max) v = item.max;
+              input.value = String(v);
+              state.scores[item.key] = v;
+              saveScores();
+              updateScoreTotals();
+            });
+          }
+          scoresheetBody.appendChild(row);
+        });
+        updateScoreTotals();
+      }
+
+      // =========================================================================
+      // 10. EVENT WIRING & INIT
+      // =========================================================================
+      function bindEvents() {
+        const themeToggleBtn = document.getElementById('themeToggleBtn');
+        if (themeToggleBtn) {
+          themeToggleBtn.addEventListener('click', () => {
+            const nextDark = !document.documentElement.classList.contains('dark');
+            applyTheme(nextDark);
+          });
+        }
+
+        const topicSelect = document.getElementById('topicFunctionsSelect');
+        if (topicSelect) {
+          topicSelect.addEventListener('change', () => {
+            const map = {
+              scales: 22,
+              time: 24,
+              money: 28,
+              perimeter: 29,
+              volume: 34,
+              stats: 35,
+              mean: 41
+            };
+            const target = map[topicSelect.value];
+            if (target) {
+              selectPage(target);
+              loadPageSolutionsOnBoard(target);
+            }
+          });
+        }
+
+        const loadPageBtn = document.getElementById('loadPageSolutionsBtn');
+        if (loadPageBtn) loadPageBtn.addEventListener('click', () => loadPageSolutionsOnBoard(state.currentPage));
+
+        const loadAllBtn = document.getElementById('loadAllSolutionsBtn');
+        if (loadAllBtn) loadAllBtn.addEventListener('click', loadAllPagesSolutionsOnBoard);
+
+        const clearSolBtn = document.getElementById('clearSolutionsBtn');
+        if (clearSolBtn) clearSolBtn.addEventListener('click', () => clearSolutionsOverlay(true));
+
+        // Tool buttons
+        document.querySelectorAll('.tool-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.tool = btn.getAttribute('data-tool') || 'pen';
+            document.querySelectorAll('.tool-btn').forEach((b) => {
+              b.className = 'tool-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer';
+            });
+            btn.className = 'tool-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white shadow-sm cursor-pointer';
+          });
+        });
+
+        // Swatches
+        document.querySelectorAll('.color-swatch').forEach((sw) => {
+          sw.addEventListener('click', () => {
+            state.color = sw.getAttribute('data-color') || '#0f172a';
+            state.tool = 'pen';
+            document.querySelectorAll('.color-swatch').forEach((s) => s.classList.remove('ring-2', 'ring-indigo-500'));
+            sw.classList.add('ring-2', 'ring-indigo-500');
+          });
+        });
+
+        const penSizeInput = document.getElementById('penSizeInput');
+        if (penSizeInput) {
+          penSizeInput.addEventListener('input', () => {
+            state.size = Number(penSizeInput.value) || 3;
+          });
+        }
+
+        const undoInkBtn = document.getElementById('undoInkBtn');
+        if (undoInkBtn) {
+          undoInkBtn.addEventListener('click', () => {
+            if (!ctx || !state.inkHistory.length) return;
+            const prev = state.inkHistory.pop();
+            ctx.putImageData(prev, 0, 0);
+          });
+        }
+
+        const clearInkBtn = document.getElementById('clearInkBtn');
+        if (clearInkBtn) {
+          clearInkBtn.addEventListener('click', () => {
+            if (!ctx || !boardCanvas) return;
+            saveInkSnapshot();
+            ctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
+            showToast('Cleared whiteboard ink');
+          });
+        }
+
+        // Calc modal
+        const longDivBtn = document.getElementById('longDivBtn');
+        const quickDivBtn = document.getElementById('quickDivBtn');
+        const multiplyBtn = document.getElementById('multiplyBtn');
+        const closeCalcBtn = document.getElementById('closeCalcBtn');
+        const calcRunBtn = document.getElementById('calcRunBtn');
+        const calcStampBtn = document.getElementById('calcStampBtn');
+
+        if (longDivBtn) longDivBtn.addEventListener('click', () => openCalc('longDiv'));
+        if (quickDivBtn) quickDivBtn.addEventListener('click', () => openCalc('quickDiv'));
+        if (multiplyBtn) multiplyBtn.addEventListener('click', () => openCalc('multiply'));
+        if (closeCalcBtn && calcModal) closeCalcBtn.addEventListener('click', () => calcModal.classList.add('hidden'));
+        if (calcRunBtn) calcRunBtn.addEventListener('click', runCalc);
+        if (calcStampBtn && calcOutput && calcModal) {
+          calcStampBtn.addEventListener('click', () => {
+            const pageObj = getPageData(state.currentPage);
+            spawnSolutionCard(
+              pageObj,
+              {
+                label: 'Calc Step',
+                prompt: `${calcA?.value ?? ''} & ${calcB?.value ?? ''}`,
+                answer: calcOutput.textContent.split('\n')[0] || 'Result',
+                steps: [calcOutput.textContent]
+              },
+              state.cards.length
+            );
+            calcModal.classList.add('hidden');
+            showToast('Pinned calculation to board');
+          });
+        }
+
+        // Scoresheet drawer
+        const openScoresheetBtn = document.getElementById('openScoresheetBtn');
+        const closeScoresheetBtn = document.getElementById('closeScoresheetBtn');
+        const resetScoresBtn = document.getElementById('resetScoresBtn');
+
+        if (openScoresheetBtn && scoresheetDrawer) {
+          openScoresheetBtn.addEventListener('click', () => {
+            renderScoresheet();
+            scoresheetDrawer.classList.remove('hidden');
+          });
+        }
+        if (closeScoresheetBtn && scoresheetDrawer) {
+          closeScoresheetBtn.addEventListener('click', () => scoresheetDrawer.classList.add('hidden'));
+        }
+        if (resetScoresBtn) {
+          resetScoresBtn.addEventListener('click', () => {
+            state.scores = {};
+            saveScores();
+            renderScoresheet();
+            showToast('Scoresheet reset');
+          });
+        }
+
+        window.addEventListener('resize', resizeCanvasPreserveInk);
+      }
+
+      // Boot
+      loadScores();
+      applyTheme(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      renderPageSelector();
+      renderQuestionList();
+      renderScoresheet();
+      setupDrawing();
+      bindEvents();
+      resizeCanvasPreserveInk();
+      loadPageSolutionsOnBoard(22);
+    })();
+  </script>
+</body>
+</html>
