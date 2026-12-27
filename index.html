@@ -1,0 +1,1802 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DualView Studio — Dual Document Viewer &amp; Decimal Math Whiteboard</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+          colors: {
+            brand: { 50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Client-side Document & Math Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.65); }
+
+    .resizer-horizontal { width: 8px; cursor: col-resize; flex-shrink: 0; }
+    .resizer-vertical { height: 8px; cursor: row-resize; flex-shrink: 0; }
+    .resizer-active { background-color: rgba(99, 102, 241, 0.35) !important; }
+
+    .docx-content { font-family: 'Inter', system-ui, sans-serif; line-height: 1.65; color: #1e293b; }
+    .dark .docx-content { color: #e2e8f0; }
+    .docx-content h1 { font-size: 1.6rem; font-weight: 700; margin: 1rem 0 0.5rem; }
+    .docx-content h2 { font-size: 1.3rem; font-weight: 600; margin: 0.9rem 0 0.45rem; }
+    .docx-content p { margin-bottom: 0.65rem; }
+    .docx-content table { width: 100%; border-collapse: collapse; margin: 0.75rem 0; font-size: 0.85rem; }
+    .docx-content th, .docx-content td { border: 1px solid #cbd5e1; padding: 0.45rem 0.65rem; text-align: left; }
+    .dark .docx-content th, .dark .docx-content td { border-color: #334155; }
+
+    #wbCanvas { touch-action: none; cursor: crosshair; }
+    #wbCanvas.read-only { cursor: not-allowed; }
+    #wbCanvas.tool-text { cursor: text; }
+    #wbCanvas.tool-eraser { cursor: cell; }
+
+    .wb-overlay-item {
+      position: absolute;
+      pointer-events: auto;
+      user-select: none;
+      touch-action: none;
+      box-sizing: border-box;
+    }
+    .wb-overlay-item.wb-dragging {
+      z-index: 45;
+      opacity: 0.96;
+      box-shadow: 0 18px 36px -10px rgba(79, 70, 229, 0.28);
+    }
+    .wb-drag-handle { cursor: grab; }
+    .wb-drag-handle:active { cursor: grabbing; }
+
+    /* Side Math Symbols Dock */
+    .wb-symbol-dock {
+      position: absolute;
+      left: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 6px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.16);
+      backdrop-filter: blur(8px);
+      max-height: calc(100% - 24px);
+      overflow-y: auto;
+      pointer-events: auto;
+    }
+    .dark .wb-symbol-dock { background: rgba(15, 23, 42, 0.95); border-color: #334155; }
+    .wb-sym-btn {
+      width: 32px; height: 30px; border-radius: 8px; font-size: 14px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      border: 1px solid #e2e8f0; background: #f8fafc; color: #0f172a; cursor: pointer;
+      transition: all 0.12s ease; flex-shrink: 0;
+    }
+    .dark .wb-sym-btn { border-color: #334155; background: #1e293b; color: #f1f5f9; }
+    .wb-sym-btn:hover { background: #4f46e5; border-color: #4f46e5; color: #ffffff; transform: scale(1.06); }
+
+    /* Long Division Card */
+    .wb-longdiv-card {
+      width: max-content; min-width: 480px; max-width: 780px;
+      padding: 12px 14px 16px 14px; border-radius: 16px;
+      background: #ffffff; border: 1.5px solid #cbd5e1;
+      box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.16); color: #0f172a;
+    }
+    .dark .wb-longdiv-card { background: #0f172a; border-color: #334155; color: #f1f5f9; }
+    .wb-ld-body { display: flex; align-items: center; gap: 16px; }
+    .wb-ld-flow { position: relative; display: flex; flex-direction: column; gap: 9px; padding-left: 34px; flex-shrink: 0; }
+    .wb-ld-step-row { display: flex; align-items: center; gap: 8px; padding: 2px 8px 2px 2px; border-radius: 999px; }
+    .wb-ld-step-row.is-active { box-shadow: 0 0 0 2px #4f46e5; background: rgba(99, 102, 241, 0.1); }
+    .wb-ld-circle { width: 32px; height: 32px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; color: #0f172a; }
+    .wb-ld-c-div { background: #dcfce7; }
+    .wb-ld-c-mul { background: #f5d0fe; }
+    .wb-ld-c-sub { background: #dbeafe; }
+    .wb-ld-c-br  { background: #fef3c7; }
+    .wb-ld-step-label { font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .wb-ld-bracket-wrap { position: relative; flex: 1; min-width: 255px; padding: 28px 80px 14px 66px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .wb-ld-pointer { position: absolute; font-family: 'Inter', system-ui, sans-serif; font-size: 11px; font-weight: 600; color: #334155; white-space: nowrap; pointer-events: none; }
+    .dark .wb-ld-pointer { color: #cbd5e1; }
+    .wb-ld-grid { position: relative; z-index: 2; display: inline-grid; align-items: center; font-size: 19px; line-height: 1.36; font-weight: 600; }
+    .wb-ld-cell { width: 1.35ch; text-align: center; position: relative; }
+    .wb-ld-dot  { width: 0.65ch; text-align: center; font-weight: 700; }
+    .wb-ld-minus { width: 1.15ch; text-align: center; font-weight: 700; color: #475569; }
+    .wb-ld-bar-row { border-bottom: 2px solid #0f172a; padding-bottom: 2px; margin-bottom: 2px; }
+    .dark .wb-ld-bar-row { border-bottom-color: #f1f5f9; }
+
+    /* Quick Division Card */
+    .wb-quickdiv-card {
+      width: max-content; min-width: 370px; max-width: 660px;
+      padding: 12px 14px 16px 14px; border-radius: 16px;
+      background: #ffffff; border: 1.5px solid #fcd34d;
+      box-shadow: 0 12px 28px -8px rgba(217, 119, 6, 0.16); color: #0f172a;
+    }
+    .dark .wb-quickdiv-card { background: #0f172a; border-color: #b45309; color: #f1f5f9; }
+    .wb-qd-grid { display: inline-grid; align-items: center; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 23px; line-height: 1.45; font-weight: 600; }
+    .wb-qd-cell { min-width: 2.1ch; text-align: center; position: relative; padding: 0 4px; }
+    .wb-qd-carry {
+      position: absolute; left: 0; top: 0; font-size: 11px; font-weight: 800; line-height: 1;
+      color: #b45309; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 999px;
+      padding: 2px 5px; transform: translate(-30%, -18%);
+    }
+
+    /* Multiplication Card */
+    .wb-mult-card {
+      width: max-content; min-width: 370px; max-width: 680px;
+      padding: 12px 14px 16px 14px; border-radius: 16px;
+      background: #ffffff; border: 1.5px solid #c4b5fd;
+      box-shadow: 0 12px 28px -8px rgba(124, 58, 237, 0.16); color: #0f172a;
+    }
+    .dark .wb-mult-card { background: #0f172a; border-color: #6d28d9; color: #f1f5f9; }
+    .wb-mult-grid { display: inline-grid; align-items: center; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 22px; line-height: 1.38; font-weight: 600; }
+    .wb-mult-zero-ghost { color: #0284c7; opacity: 0.85; }
+
+    /* Quick Multiplication Card */
+    .wb-quickmult-card {
+      width: max-content; min-width: 380px; max-width: 680px;
+      padding: 12px 14px 16px 14px; border-radius: 16px;
+      background: #ffffff; border: 1.5px solid #5eead4;
+      box-shadow: 0 12px 28px -8px rgba(13, 148, 136, 0.16); color: #0f172a;
+    }
+    .dark .wb-quickmult-card { background: #0f172a; border-color: #0f766e; color: #f1f5f9; }
+
+    /* Fraction Solver Card */
+    .wb-frac-card {
+      width: 460px; max-width: 680px;
+      padding: 12px 14px 16px 14px; border-radius: 16px;
+      background: #ffffff; border: 1.5px solid #f472b6;
+      box-shadow: 0 12px 28px -8px rgba(219, 39, 119, 0.16); color: #0f172a;
+    }
+    .dark .wb-frac-card { background: #0f172a; border-color: #be185d; color: #f1f5f9; }
+    .frac-inline {
+      display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle;
+      line-height: 1.05; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 700; margin: 0 3px;
+    }
+    .frac-inline .frac-num { border-bottom: 2px solid currentColor; padding: 0 4px 1px; font-size: 0.85em; }
+    .frac-inline .frac-den { padding: 1px 4px 0; font-size: 0.85em; }
+
+    .wb-dec-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+    .wb-pill-q { background: #eef2ff; color: #4338ca; border: 1px solid #c7d2fe; }
+    .wb-pill-r { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+    .wb-pill-m { background: #f3e8ff; color: #6d28d9; border: 1px solid #ddd6fe; }
+    .wb-pill-t { background: #ccfbf1; color: #0f766e; border: 1px solid #99f6e4; }
+    .wb-pill-f { background: #fce7f3; color: #be185d; border: 1px solid #fbcfe8; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased h-screen flex flex-col overflow-hidden transition-colors duration-200">
+
+  <!-- GLOBAL HEADER -->
+  <header class="flex-none bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 py-2 shadow-sm z-30">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight leading-tight">DualView Studio</h1>
+            <span id="roleBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">Teacher</span>
+            <span id="roomBadge" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">LOCAL</span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Dual Docs + Real-Time Whiteboard + Division, Quick Multiply &amp; Step-by-Step Fractions</p>
+        </div>
+      </div>
+
+      <div class="flex items-center flex-wrap gap-1.5 sm:gap-2">
+        <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
+          <button id="btnSideBySide" type="button" class="px-2 py-1 text-xs font-medium rounded-lg bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm">Side</button>
+          <button id="btnStacked" type="button" class="px-2 py-1 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400">Stack</button>
+        </div>
+
+        <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
+          <button id="btnWbOff" type="button" class="px-2 py-1 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400">Docs</button>
+          <button id="btnWbBeside" type="button" class="px-2 py-1 text-xs font-medium rounded-lg bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm">Beside</button>
+          <button id="btnWbBelow" type="button" class="px-2 py-1 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400">Below</button>
+          <button id="btnWbFull" type="button" class="px-2 py-1 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400">Full WB</button>
+        </div>
+
+        <button id="btnResetSplit" type="button" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium">50/50</button>
+        <button id="btnSyncScroll" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-semibold">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-indigo-500"></span>Sync
+        </button>
+        <button id="btnRoomModal" type="button" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Room / Share</button>
+        <button id="btnThemeToggle" type="button" title="Toggle Theme" class="p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
+          <svg id="iconSun" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"></circle><path stroke-linecap="round" d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
+          <svg id="iconMoon" class="w-4 h-4 block dark:hidden text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- RESTORE BAR -->
+  <div id="restoreBar" class="hidden flex-none bg-indigo-50/90 dark:bg-indigo-950/40 border-b border-indigo-200 dark:border-indigo-900 px-4 py-1.5 flex flex-wrap items-center gap-2 z-20">
+    <span class="text-xs font-semibold text-indigo-700 dark:text-indigo-300">Minimized / Closed:</span>
+    <div id="restoreButtons" class="flex flex-wrap items-center gap-2"></div>
+  </div>
+
+  <!-- MASTER SHELL -->
+  <div id="masterShell" class="flex-1 flex flex-row min-h-0 overflow-hidden p-2 sm:p-3 gap-0">
+    <!-- BOOK LAUNCHER (when both books are closed) -->
+    <div id="bookLauncher" class="hidden flex-1 min-w-0 min-h-0 items-center justify-center p-4">
+      <div class="w-full max-w-xl text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+        <h2 class="text-base font-bold">Your Bookshelf</h2>
+        <p class="mt-1 mb-4 text-xs text-slate-500 dark:text-slate-400">Open Book A, Book B, or jump straight into the Whiteboard.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <button id="btnLaunchBookA" type="button" class="px-3 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Open Book A</button>
+          <button id="btnLaunchBookB" type="button" class="px-3 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Open Book B</button>
+          <button id="btnLaunchWb" type="button" class="px-3 py-2.5 rounded-xl bg-purple-600 text-white text-xs font-semibold">Full Whiteboard</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DUAL DOCS WORKSPACE -->
+    <main id="workspace" class="flex-1 flex flex-row min-w-0 min-h-0 overflow-hidden gap-0">
+      <section id="panelA" class="flex flex-col min-w-0 min-h-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden" style="flex: 1 1 0%;">
+        <div class="flex-none bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 py-2 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-bold uppercase bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">Book A</span>
+            <span id="fileNameA" class="text-xs font-medium truncate text-slate-600 dark:text-slate-300">Sample Notes</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button type="button" data-send-book="A" class="px-2 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-[11px] font-semibold">→ WB</button>
+            <label class="cursor-pointer px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">
+              Open<input id="fileInputA" type="file" class="hidden" accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp" />
+            </label>
+            <button type="button" data-panel-action="min" data-panel="A" class="px-1.5 py-1 rounded text-xs hover:bg-slate-200 dark:hover:bg-slate-800">_</button>
+            <button type="button" data-panel-action="max" data-panel="A" class="px-1.5 py-1 rounded text-xs hover:bg-slate-200 dark:hover:bg-slate-800">□</button>
+            <button type="button" data-panel-action="close" data-panel="A" class="px-1.5 py-1 rounded text-xs text-rose-600">&times;</button>
+          </div>
+        </div>
+        <div id="sheetTabsA" class="hidden flex-none bg-slate-100/80 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 px-3 py-1 flex items-center gap-1.5 overflow-x-auto"></div>
+        <div id="dropZoneA" class="relative flex-1 overflow-auto p-4 docx-content">
+          <div id="viewerA" class="max-w-3xl mx-auto space-y-3 text-sm">
+            <h2>DualView Studio — Book A</h2>
+            <p>Open any PDF, DOCX, XLSX/CSV, PPTX, TXT/MD, or Image. Click <strong>→ WB</strong> to send a snapshot into the Whiteboard.</p>
+          </div>
+        </div>
+        <div class="flex-none bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-3 py-1.5 flex items-center justify-between text-xs">
+          <div class="flex items-center gap-1.5">
+            <button id="prevPageA" type="button" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700">◀</button>
+            <span id="pageInfoA">1 / 1</span>
+            <button id="nextPageA" type="button" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700">▶</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="zoomOutA" type="button" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700">−</button>
+            <span id="zoomLabelA">100%</span>
+            <button id="zoomInA" type="button" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700">+</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="docResizer" class="resizer-horizontal flex items-center justify-center group" title="Drag to resize Book A / Book B">
+        <div class="w-1 h-12 rounded-full bg-slate-300 dark:bg-slate-700 group-hover:bg-indigo-500 transition-colors"></div>
+      </div>
+
+      <section id="panelB" class="flex flex-col min-w-0 min-h-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden" style="flex: 1 1 0%;">
+        <div class="flex-none bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 py-2 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-bold uppercase bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">Book B</span>
+            <span id="fileNameB" class="text-xs font-medium truncate text-slate-600 dark:text-slate-300">Practice Sheet</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button type="button" data-send-book="B" class="px-2 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-[11px] font-semibold">→ WB</button>
+            <label class="cursor-pointer px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">
+              Open<input id="fileInputB" type="file" class="hidden" accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp" />
+            </label>
+            <button type="button" data-panel-action="min" data-panel="B" class="px-1.5 py-1 rounded text-xs hover:bg-slate-200 dark:hover:bg-slate-800">_</button>
+            <button type="button" data-panel-action="max" data-panel="B" class="px-1.5 py-1 rounded text-xs hover:bg-slate-200 dark:hover:bg-slate-800">□</button>
+            <button type="button" data-panel-action="close" data-panel="B" class="px-1.5 py-1 rounded text-xs text-rose-600">&times;</button>
+          </div>
+        </div>
+        <div id="sheetTabsB" class="hidden flex-none bg-slate-100/80 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 px-3 py-1 flex items-center gap-1.5 overflow-x-auto"></div>
+        <div id="dropZoneB" class="relative flex-1 overflow-auto p-4 docx-content">
+          <div id="viewerB" class="max-w-3xl mx-auto space-y-3 text-sm">
+            <h2>Practice Sheet</h2>
+            <p>Compare <strong>58.6 ÷ 0.4</strong> (Long vs Quick Division), <strong>12.5 × 0.4</strong> (Standard &amp; Quick ×), and <strong>1 3/4 + 2 5/6</strong> (Step-by-Step Fractions).</p>
+          </div>
+        </div>
+        <div class="flex-none bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-3 py-1.5 flex items-center justify-between text-xs">
+          <div class="flex items-center gap-1.5">
+            <button id="prevPageB" type="button" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700">◀</button>
+            <span id="pageInfoB">1 / 1</span>
+            <button id="nextPageB" type="button" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700">▶</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="zoomOutB" type="button" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700">−</button>
+            <span id="zoomLabelB">100%</span>
+            <button id="zoomInB" type="button" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700">+</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="wbResizer" class="resizer-horizontal flex items-center justify-center group" title="Drag to resize Docs / Whiteboard">
+      <div class="w-1 h-12 rounded-full bg-slate-300 dark:bg-slate-700 group-hover:bg-purple-500 transition-colors"></div>
+    </div>
+
+    <!-- COLLABORATIVE WHITEBOARD WITH ALL BOOK & MATH FUNCTIONS -->
+    <section id="wbSection" class="flex flex-col min-w-0 min-h-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden" style="flex: 1.35 1 0%;">
+      <div class="flex-none bg-slate-50/95 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wide bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">Whiteboard</span>
+          <span id="wbStatusBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Can Write
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1">
+          <button type="button" data-wb-tool="pen" class="wb-tool-btn px-2 py-1 rounded-lg text-xs font-semibold bg-slate-900 text-white dark:bg-slate-700">Pen</button>
+          <button type="button" data-wb-tool="eraser" class="wb-tool-btn px-2 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700">Eraser</button>
+          <button type="button" data-wb-tool="text" class="wb-tool-btn px-2 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700">Text</button>
+          <button type="button" data-wb-tool="math" class="wb-tool-btn px-2 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700">f(x) Math</button>
+          <button id="btnAddResponseBox" type="button" class="px-2 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700">+ Box</button>
+          <button id="btnTabLongDiv" type="button" data-wb-tool="longdiv" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">⟌ Long Div</button>
+          <button id="btnTabQuickDiv" type="button" data-wb-tool="quickdiv" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white cursor-pointer">⚡ Quick Div</button>
+          <button id="btnTabMultiply" type="button" data-wb-tool="multiply" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white cursor-pointer">✕ Multiply</button>
+          <button id="btnTabQuickMult" type="button" data-wb-tool="quickmult" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white cursor-pointer">⚡ Quick ×</button>
+          <button id="btnTabFraction" type="button" data-wb-tool="fraction" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-pink-600 hover:bg-pink-700 text-white cursor-pointer">½ Fractions</button>
+          <button id="btnToggleBookDrawer" type="button" class="px-2 py-1 rounded-lg text-xs font-semibold border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">📖 Book Lab</button>
+          <button id="btnUndo" type="button" class="px-2 py-1 rounded-lg text-xs border border-slate-200 dark:border-slate-700" title="Undo">Undo</button>
+          <button id="btnRedo" type="button" class="px-2 py-1 rounded-lg text-xs border border-slate-200 dark:border-slate-700" title="Redo">Redo</button>
+          <button id="btnSaveBoard" type="button" class="px-2 py-1 rounded-lg text-xs font-semibold bg-emerald-600 text-white">Save</button>
+          <button id="btnExportWbPng" type="button" class="px-2 py-1 rounded-lg text-xs border border-slate-200 dark:border-slate-700">PNG</button>
+          <button id="btnClearBoard" type="button" class="px-2 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200">Erase All</button>
+          <button id="btnToggleParticipants" type="button" class="px-2 py-1 rounded-lg text-xs border border-slate-200 dark:border-slate-700">Users</button>
+          <button id="btnWbMin" type="button" class="px-2 py-1 rounded-lg text-xs border border-slate-200 dark:border-slate-700" title="Minimize">−</button>
+          <button id="btnWbMaxToggle" type="button" class="px-2 py-1 rounded-lg text-xs border border-slate-200 dark:border-slate-700" title="Maximize">⤢</button>
+        </div>
+      </div>
+
+      <div class="relative flex-1 flex min-h-0 overflow-hidden">
+        <!-- Compact Book-to-Whiteboard Drawer inside Whiteboard -->
+        <aside id="wbBookDrawer" class="hidden w-64 flex-none border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-3 flex flex-col gap-2.5 overflow-y-auto">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase text-indigo-600 dark:text-indigo-300">Book Lab</span>
+            <button id="btnCloseBookDrawer" type="button" class="text-slate-400 hover:text-slate-600">&times;</button>
+          </div>
+          <label class="cursor-pointer w-full text-center px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">
+            Load File into Book A<input id="wbDrawerFileA" type="file" class="hidden" accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp" />
+          </label>
+          <label class="cursor-pointer w-full text-center px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">
+            Load File into Book B<input id="wbDrawerFileB" type="file" class="hidden" accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp" />
+          </label>
+          <button id="btnCaptureA" type="button" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold">Send Book A Snippet → Board</button>
+          <button id="btnCaptureB" type="button" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold">Send Book B Snippet → Board</button>
+          <div class="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] space-y-1">
+            <div class="font-bold">Quick Presets</div>
+            <button type="button" data-preset="div-dec" class="w-full text-left px-2 py-1 rounded hover:bg-indigo-50 dark:hover:bg-indigo-950">58.6 ÷ 0.4 (Long + Quick)</button>
+            <button type="button" data-preset="div-int" class="w-full text-left px-2 py-1 rounded hover:bg-amber-50 dark:hover:bg-amber-950">586 ÷ 4 (Exact .5)</button>
+            <button type="button" data-preset="mul-dec" class="w-full text-left px-2 py-1 rounded hover:bg-violet-50 dark:hover:bg-violet-950">12.5 × 0.4 (Standard ×)</button>
+            <button type="button" data-preset="qmul-dec" class="w-full text-left px-2 py-1 rounded hover:bg-teal-50 dark:hover:bg-teal-950">25 × 36 (Quick ×)</button>
+            <button type="button" data-preset="frac-add" class="w-full text-left px-2 py-1 rounded hover:bg-pink-50 dark:hover:bg-pink-950">1 3/4 + 2 5/6 (Fractions)</button>
+          </div>
+        </aside>
+
+        <div id="wbCanvasWrap" class="relative flex-1 bg-white dark:bg-slate-950 overflow-auto">
+          <canvas id="wbCanvas" class="w-full h-full block"></canvas>
+          <div id="wbOverlays" class="absolute inset-0 pointer-events-none overflow-visible min-w-[1040px] min-h-[1460px]"></div>
+
+          <div id="wbSymbolDock" class="wb-symbol-dock" title="Math Symbols">
+            <button type="button" class="wb-sym-btn" data-sym="÷">÷</button>
+            <button type="button" class="wb-sym-btn" data-sym="×">×</button>
+            <button type="button" class="wb-sym-btn" data-sym="⟌">⟌</button>
+            <button type="button" class="wb-sym-btn" data-sym="½">½</button>
+            <button type="button" class="wb-sym-btn" data-sym="=">=</button>
+            <button type="button" class="wb-sym-btn" data-sym="≠">≠</button>
+            <button type="button" class="wb-sym-btn" data-sym="≈">≈</button>
+            <button type="button" class="wb-sym-btn" data-sym="±">±</button>
+            <button type="button" class="wb-sym-btn" data-sym="√">√</button>
+            <button type="button" class="wb-sym-btn" data-sym="π">π</button>
+            <button type="button" class="wb-sym-btn" data-sym="²">²</button>
+          </div>
+        </div>
+
+        <aside id="participantsDrawer" class="hidden w-56 border-l border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-3 space-y-2 overflow-y-auto">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase text-slate-500">Participants</span>
+            <button id="btnCloseParticipants" type="button" class="text-slate-400 hover:text-slate-600 text-sm">&times;</button>
+          </div>
+          <ul id="participantsList" class="space-y-1.5 text-xs"></ul>
+        </aside>
+      </div>
+    </section>
+  </div>
+
+  <!-- DIVISION MODAL -->
+  <div id="divModal" class="hidden fixed inset-0 z-[200] bg-slate-900/55 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 id="divModalTitle" class="text-sm font-bold">Configure Division</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Shows full process until remainder 0 (or repeating indicator)</p>
+        </div>
+        <button id="btnCloseDivModal" type="button" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Divisor (decimals OK)</label>
+          <input id="divInputDivisor" type="text" value="0.4" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono font-bold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Dividend (decimals OK)</label>
+          <input id="divInputDividend" type="text" value="58.6" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono font-bold" />
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <span class="font-semibold">Ending style:</span>
+        <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
+          <button type="button" data-div-end="dec" class="div-end-btn px-2 py-0.5 rounded-md font-semibold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm">Decimal (to R 0)</button>
+          <button type="button" data-div-end="rem" class="div-end-btn px-2 py-0.5 rounded-md font-medium text-slate-600 dark:text-slate-400">Remainder (R)</button>
+          <button type="button" data-div-end="frac" class="div-end-btn px-2 py-0.5 rounded-md font-medium text-slate-600 dark:text-slate-400">Fraction</button>
+        </div>
+      </div>
+      <div id="divLivePreview" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 font-mono text-xs"></div>
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button id="btnDeleteDiv" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200">Erase</button>
+        <div class="flex gap-2 ml-auto">
+          <button id="btnCancelDiv" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700">Cancel</button>
+          <button id="btnSaveDiv" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Place on Board</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STANDARD / AREA MULTIPLICATION MODAL -->
+  <div id="multModal" class="hidden fixed inset-0 z-[200] bg-slate-900/55 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold">Configure Multiplication (✕)</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Partial products, carries, decimal shift &amp; Area Grid</p>
+        </div>
+        <button id="btnCloseMultModal" type="button" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Multiplicand (decimals OK)</label>
+          <input id="multInputA" type="text" value="12.5" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono font-bold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Multiplier (decimals OK)</label>
+          <input id="multInputB" type="text" value="0.4" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono font-bold" />
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <span class="font-semibold">Display mode:</span>
+        <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
+          <button type="button" data-mult-mode="standard" class="mult-mode-btn px-2.5 py-0.5 rounded-md font-semibold bg-white dark:bg-slate-700 text-violet-600 dark:text-violet-300 shadow-sm">Standard Column</button>
+          <button type="button" data-mult-mode="grid" class="mult-mode-btn px-2.5 py-0.5 rounded-md font-medium text-slate-600 dark:text-slate-400">Area / Box Grid</button>
+        </div>
+      </div>
+      <div id="multLivePreview" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 font-mono text-xs"></div>
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button id="btnDeleteMult" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200">Erase</button>
+        <div class="flex gap-2 ml-auto">
+          <button id="btnCancelMult" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700">Cancel</button>
+          <button id="btnSaveMult" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white">Place on Board</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUICK MULTIPLICATION MODAL -->
+  <div id="quickMultModal" class="hidden fixed inset-0 z-[200] bg-slate-900/55 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold">Configure Quick Multiplication (⚡ ×)</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Fast mental tricks, doubling/halving, ×10/×100 &amp; decimal shift</p>
+        </div>
+        <button id="btnCloseQuickMultModal" type="button" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">First Number (decimals OK)</label>
+          <input id="qmultInputA" type="text" value="25" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono font-bold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Second Number (decimals OK)</label>
+          <input id="qmultInputB" type="text" value="36" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono font-bold" />
+        </div>
+      </div>
+      <div id="qmultLivePreview" class="p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 font-mono text-xs"></div>
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button id="btnDeleteQuickMult" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200">Erase</button>
+        <div class="flex gap-2 ml-auto">
+          <button id="btnCancelQuickMult" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700">Cancel</button>
+          <button id="btnSaveQuickMult" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white">Place on Board</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FRACTION SOLVER MODAL -->
+  <div id="fracModal" class="hidden fixed inset-0 z-[200] bg-slate-900/55 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold">Step-by-Step Fraction Solver (½)</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Supports mixed numbers (e.g. <code>1 3/4</code>), improper fractions (<code>7/4</code>), or whole numbers</p>
+        </div>
+        <button id="btnCloseFracModal" type="button" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+      </div>
+
+      <div class="flex flex-wrap gap-1.5 text-[11px]">
+        <button type="button" data-frac-op="add" class="frac-op-btn px-2.5 py-1 rounded-lg font-semibold bg-pink-600 text-white">+ Add</button>
+        <button type="button" data-frac-op="sub" class="frac-op-btn px-2.5 py-1 rounded-lg font-medium border border-slate-300 dark:border-slate-700">− Subtract</button>
+        <button type="button" data-frac-op="mul" class="frac-op-btn px-2.5 py-1 rounded-lg font-medium border border-slate-300 dark:border-slate-700">× Multiply</button>
+        <button type="button" data-frac-op="div" class="frac-op-btn px-2.5 py-1 rounded-lg font-medium border border-slate-300 dark:border-slate-700">÷ Divide</button>
+        <button type="button" data-frac-op="simplify" class="frac-op-btn px-2.5 py-1 rounded-lg font-medium border border-slate-300 dark:border-slate-700">Simplify / Convert</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Fraction 1</label>
+          <input id="fracInputA" type="text" value="1 3/4" placeholder="e.g. 1 3/4 or 3/4" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono font-bold" />
+        </div>
+        <div id="fracInputBWrap">
+          <label class="block text-[11px] font-semibold mb-1">Fraction 2</label>
+          <input id="fracInputB" type="text" value="2 5/6" placeholder="e.g. 2 5/6 or 1/2" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono font-bold" />
+        </div>
+      </div>
+
+      <div id="fracLivePreview" class="p-3 rounded-xl bg-pink-50/70 dark:bg-pink-950/30 border border-pink-200 dark:border-pink-800 text-xs space-y-1"></div>
+
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button id="btnDeleteFrac" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200">Erase</button>
+        <div class="flex gap-2 ml-auto">
+          <button id="btnCancelFrac" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700">Cancel</button>
+          <button id="btnSaveFrac" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-pink-600 hover:bg-pink-700 text-white">Place on Board</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROOM & SHARE / SUPABASE MODAL -->
+  <div id="roomModal" class="hidden fixed inset-0 z-[200] bg-slate-900/55 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold">Room &amp; Supabase Real-Time Sync</h2>
+        <button id="btnCloseRoomModal" type="button" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 text-xs">
+        <div>
+          <label class="block font-semibold mb-1">Room Code</label>
+          <input id="roomCodeInput" type="text" value="math-lab-01" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Your Name</label>
+          <input id="displayNameInput" type="text" value="Teacher" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        </div>
+      </div>
+      <div class="grid grid-cols-1 gap-2 text-xs">
+        <input id="supabaseUrlInput" type="text" placeholder="Supabase Project URL (optional)" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        <input id="supabaseKeyInput" type="password" placeholder="Supabase Anon Key (optional)" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+      </div>
+      <div class="flex items-center justify-between gap-2">
+        <button id="btnCopySql" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-indigo-300 bg-indigo-50 text-indigo-700">Copy SQL Setup</button>
+        <div class="flex gap-2">
+          <button id="btnDisconnectRoom" type="button" class="px-3 py-1.5 rounded-lg text-xs border border-slate-300 dark:border-slate-700">Local Mode</button>
+          <button id="btnConnectRoom" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Connect</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-[250] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg"></div>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+    function gcdInt(a, b) {
+      let x = Math.abs(Math.trunc(a)), y = Math.abs(Math.trunc(b));
+      while (y !== 0) { const t = y; y = x % y; x = t; }
+      return x || 1;
+    }
+    function lcmInt(a, b) {
+      return Math.abs(Math.trunc(a) * Math.trunc(b)) / gcdInt(a, b);
+    }
+    function fracHtml(n, d) {
+      return `<span class="frac-inline"><span class="frac-num">${escapeHtml(n)}</span><span class="frac-den">${escapeHtml(d)}</span></span>`;
+    }
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.classList.remove('hidden');
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    const appState = {
+      roomCode: 'math-lab-01',
+      displayName: 'Teacher',
+      role: 'teacher',
+      syncScroll: true,
+      wbMode: 'beside',
+      docSplit: 'side',
+      supabaseClient: null,
+      panelState: {
+        A: { open: true, minimized: false, maximized: false, page: 1, totalPages: 1, zoom: 1, pdfDoc: null },
+        B: { open: true, minimized: false, maximized: false, page: 1, totalPages: 1, zoom: 1, pdfDoc: null },
+      },
+      wb: {
+        tool: 'pen', color: '#0f172a', size: 3, isDrawing: false, currentStroke: null,
+        strokes: [], undoStack: [], redoStack: [],
+        items: [
+          { id: 'ld-seed-04-586', kind: 'longdiv', x: 64, y: 20, divisor: '0.4', dividend: '58.6', endingMode: 'dec', stepIndex: 99 },
+          { id: 'qd-seed-04-586', kind: 'quickdiv', x: 64, y: 420, divisor: '0.4', dividend: '58.6', endingMode: 'dec', stepIndex: 99, quotientPos: 'top' },
+          { id: 'mult-seed-125-04', kind: 'multiply', x: 64, y: 820, multiplicand: '12.5', multiplier: '0.4', displayMode: 'standard', showDecimalShift: true, stepIndex: 99 },
+          { id: 'qmult-seed-25-36', kind: 'quickmult', x: 64, y: 1140, a: '25', b: '36', stepIndex: 99 },
+          { id: 'frac-seed-1', kind: 'fraction', x: 540, y: 820, op: 'add', a: '1 3/4', b: '2 5/6', stepIndex: 99 },
+        ],
+      },
+      participants: [{ name: 'Teacher (You)', role: 'teacher', online: true }],
+    };
+
+    // Decimal parsers & math engines
+    function parseDecimalParts(raw) {
+      const cleaned = String(raw ?? '').trim().replace(/,/g, '');
+      if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(cleaned)) return { valid: false, sign: '', intPart: '0', fracPart: '', dp: 0, value: NaN };
+      const sign = cleaned.startsWith('-') ? '-' : '';
+      const unsigned = cleaned.replace(/^[+-]/, '');
+      const [intRaw = '0', fracRaw = ''] = unsigned.split('.');
+      const intPart = intRaw.replace(/^0+(?=\d)/, '') || '0';
+      return { valid: true, sign, intPart, fracPart: fracRaw, dp: fracRaw.length, value: Number(`${sign}${intPart}${fracRaw ? '.' + fracRaw : ''}`) };
+    }
+
+    function formatDecimalFromScaledInt(scaledInt, dp, sign = '') {
+      const digits = String(Math.abs(Math.trunc(scaledInt))).padStart(dp + 1, '0');
+      if (dp <= 0) return `${sign}${digits}`;
+      const head = digits.slice(0, digits.length - dp) || '0';
+      const tail = digits.slice(digits.length - dp).replace(/0+$/, '');
+      return `${sign}${head}${tail ? '.' + tail : ''}`;
+    }
+
+    function computeDivision(divisorRaw, dividendRaw, endingMode = 'dec', maxDecPlaces = 6) {
+      const dPart = parseDecimalParts(divisorRaw), nPart = parseDecimalParts(dividendRaw);
+      if (!dPart.valid || !nPart.valid || dPart.value === 0) {
+        return { valid: false, quotientDisplay: '?', endingLabel: '?', steps: [], digits: [], integralLen: 0, decimalDigitsAdded: 0, isRepeating: false, shifted: false, shiftFactor: 1, shiftDp: 0, shiftedDivisor: '0', shiftedDividend: '0', originalDivisor: String(divisorRaw ?? ''), originalDividend: String(dividendRaw ?? ''), hasGivenFrac: false };
+      }
+      const sign = (dPart.value < 0) ^ (nPart.value < 0) ? '-' : '';
+      const shiftDp = dPart.dp, shiftFactor = Math.pow(10, shiftDp);
+      const shiftedDivisorInt = Math.max(1, Number(`${dPart.intPart}${dPart.fracPart}`) || 1);
+      const combinedDividendDigits = `${nPart.intPart}${nPart.fracPart}`;
+      const shiftedDividendDp = Math.max(0, nPart.dp - shiftDp);
+      const paddedDividendStr = shiftDp > nPart.dp ? combinedDividendDigits + '0'.repeat(shiftDp - nPart.dp) : combinedDividendDigits;
+      const shiftedDividendInt = Number(paddedDividendStr) || 0;
+      const shifted = shiftDp > 0;
+      const shiftedDivisorStr = String(shiftedDivisorInt);
+      const shiftedDividendStr = formatDecimalFromScaledInt(shiftedDividendInt, shiftedDividendDp);
+
+      const [sIntRaw, sFracRaw = ''] = shiftedDividendStr.split('.');
+      const sIntDigits = sIntRaw.split('').map(Number), sFracDigits = sFracRaw.split('').map(Number);
+      const allGivenDigits = [...sIntDigits, ...sFracDigits], givenIntegralLen = sIntDigits.length;
+
+      const steps = [];
+      let current = 0, started = false, qIntDigits = '', qFracDigits = '';
+      for (let i = 0; i < allGivenDigits.length; i++) {
+        const isFracCol = i >= givenIntegralLen;
+        current = current * 10 + allGivenDigits[i];
+        if (current >= shiftedDivisorInt || started || i === allGivenDigits.length - 1) {
+          const qDigit = Math.trunc(current / shiftedDivisorInt), prod = qDigit * shiftedDivisorInt, rem = current - prod;
+          started = true;
+          if (!isFracCol) qIntDigits += String(qDigit); else qFracDigits += String(qDigit);
+          steps.push({ step: steps.length + 1, digitIndex: i, isDecimal: isFracCol, isAppendedZero: false, working: current, qDigit, prod, rem, nextDigit: allGivenDigits[i + 1] ?? null, nextIsDecimal: (i + 1) >= givenIntegralLen });
+          current = rem;
+        } else if (!isFracCol) qIntDigits += '0';
+      }
+
+      const digits = [...allGivenDigits];
+      let decimalDigitsAdded = 0, isRepeating = false, appendedDecQuotient = '';
+      if (endingMode === 'dec' && current > 0) {
+        const seen = new Set();
+        for (let k = 0; k < maxDecPlaces; k++) {
+          if (current === 0) break;
+          if (seen.has(current)) { isRepeating = true; break; }
+          seen.add(current);
+          if (steps.length > 0) { steps[steps.length - 1].nextDigit = 0; steps[steps.length - 1].nextIsDecimal = true; }
+          current = current * 10;
+          const qDigit = Math.trunc(current / shiftedDivisorInt), prod = qDigit * shiftedDivisorInt, rem = current - prod;
+          const colIdx = digits.length;
+          digits.push(0); decimalDigitsAdded++; appendedDecQuotient += String(qDigit);
+          steps.push({ step: steps.length + 1, digitIndex: colIdx, isDecimal: true, isAppendedZero: true, working: current, qDigit, prod, rem, nextDigit: null, nextIsDecimal: false });
+          current = rem;
+        }
+      }
+
+      const cleanIntQ = qIntDigits.replace(/^0+(?=\d)/, '') || '0';
+      const combinedFracQ = `${qFracDigits}${appendedDecQuotient}`;
+      let quotientDisplay = `${sign}${cleanIntQ}`, endingLabel = current === 0 ? 'R 0 (exact)' : `R ${current}`;
+      if (endingMode === 'dec' && combinedFracQ.length > 0) {
+        quotientDisplay = `${sign}${cleanIntQ}.${combinedFracQ}${isRepeating ? '…' : ''}`;
+        endingLabel = current === 0 ? 'R 0 (exact decimal)' : (isRepeating ? `R ${current} (repeating)` : `R ${current} (${maxDecPlaces} dp)`);
+      } else if (endingMode === 'frac') {
+        if (current === 0) endingLabel = '0 (exact)';
+        else { const g = gcdInt(current, shiftedDivisorInt); endingLabel = `${current / g}/${shiftedDivisorInt / g}`; quotientDisplay = `${sign}${cleanIntQ} ${current / g}/${shiftedDivisorInt / g}`; }
+      } else if (current > 0) quotientDisplay = `${sign}${cleanIntQ} R ${current}`;
+
+      return { valid: true, divisor: shiftedDivisorStr, dividend: shiftedDividendStr, originalDivisor: String(divisorRaw).trim(), originalDividend: String(dividendRaw).trim(), shifted, shiftDp, shiftFactor, digits, integralLen: givenIntegralLen, hasGivenFrac: sFracDigits.length > 0, decimalDigitsAdded, quotientDisplay, endingMode, endingLabel, isRepeating, steps };
+    }
+
+    function computeMultiplication(aRaw, bRaw) {
+      const aPart = parseDecimalParts(aRaw), bPart = parseDecimalParts(bRaw);
+      if (!aPart.valid || !bPart.valid) return { valid: false, productDisplay: '?', partialRows: [], aParts: [], bParts: [] };
+      const sign = (aPart.value < 0) ^ (bPart.value < 0) ? '-' : '';
+      const aStr = `${aPart.intPart}${aPart.fracPart}`.replace(/^0+(?=\d)/, '') || '0';
+      const bStr = `${bPart.intPart}${bPart.fracPart}`.replace(/^0+(?=\d)/, '') || '0';
+      const totalDp = aPart.dp + bPart.dp;
+      const aDigits = aStr.split('').map(Number), bDigits = bStr.split('').map(Number);
+      const partialRows = [];
+      for (let mIdx = bDigits.length - 1; mIdx >= 0; mIdx--) {
+        const mDigit = bDigits[mIdx], shift = bDigits.length - 1 - mIdx;
+        let carry = 0; const digitSteps = [], rawDigits = [];
+        for (let aIdx = aDigits.length - 1; aIdx >= 0; aIdx--) {
+          const prod = aDigits[aIdx] * mDigit + carry, outDigit = prod % 10, nextCarry = Math.trunc(prod / 10);
+          digitSteps.push({ aDigit: aDigits[aIdx], mDigit, carryIn: carry, prod, outDigit, carryOut: nextCarry });
+          rawDigits.unshift(outDigit); carry = nextCarry;
+        }
+        if (carry > 0) rawDigits.unshift(carry);
+        const rawValue = Number(rawDigits.join('') || '0');
+        partialRows.push({ step: partialRows.length + 1, mDigit, shift, placeName: shift === 0 ? 'ones' : shift === 1 ? 'tens' : `10^${shift}`, rawValue, shiftedValue: rawValue * Math.pow(10, shift), digitSteps: digitSteps.reverse() });
+      }
+      const intProduct = Number(aStr) * Number(bStr);
+      const rawProductStr = String(intProduct).padStart(totalDp + 1, '0');
+      const productDisplay = totalDp > 0 ? formatDecimalFromScaledInt(intProduct, totalDp, sign) : `${sign}${intProduct.toLocaleString()}`;
+      const buildParts = (part) => {
+        const list = [];
+        if (part.intPart !== '0') part.intPart.split('').forEach((d, idx) => { const v = Number(d) * Math.pow(10, part.intPart.length - 1 - idx); if (v > 0) list.push(v); });
+        part.fracPart.split('').forEach((d, idx) => { const v = Number(d) / Math.pow(10, idx + 1); if (v > 0) list.push(v); });
+        return list.length ? list : [0];
+      };
+      return { valid: true, aStr, bStr, aDisplay: String(aRaw).trim(), bDisplay: String(bRaw).trim(), aDp: aPart.dp, bDp: bPart.dp, totalDp, sign, intProduct, rawProductStr, productDisplay, partialRows, aParts: buildParts(aPart), bParts: buildParts(bPart) };
+    }
+
+    function computeQuickMultiplication(aRaw, bRaw) {
+      const aPart = parseDecimalParts(aRaw), bPart = parseDecimalParts(bRaw);
+      if (!aPart.valid || !bPart.valid) return { valid: false, steps: [], productDisplay: '?', trick: 'Invalid input' };
+      const sign = (aPart.value < 0) ^ (bPart.value < 0) ? '-' : '';
+      const aInt = Number(`${aPart.intPart}${aPart.fracPart}`) || 0;
+      const bInt = Number(`${bPart.intPart}${bPart.fracPart}`) || 0;
+      const totalDp = aPart.dp + bPart.dp;
+      const intProd = aInt * bInt;
+      const productDisplay = totalDp > 0 ? formatDecimalFromScaledInt(intProd, totalDp, sign) : `${sign}${intProd.toLocaleString()}`;
+
+      const steps = [];
+      if (totalDp > 0) {
+        steps.push({ title: 'Strip decimals & count places', detail: `${aRaw} (${aPart.dp} dp) × ${bRaw} (${bPart.dp} dp) → ${aInt} × ${bInt}, total ${totalDp} dp` });
+      }
+      // Detect clever mental tricks
+      let trick = 'Distributive breakdown';
+      const absA = Math.abs(aPart.value), absB = Math.abs(bPart.value);
+      if (aInt % 25 === 0 && bInt % 4 === 0) {
+        trick = '25 × 4 = 100 trick';
+        steps.push({ title: 'Group factors of 25 & 4', detail: `25 × 4 = 100 makes multiplying clean and fast` });
+      } else if (aInt % 5 === 0 || bInt % 5 === 0) {
+        trick = 'Halve & Double (×5 / ×10)';
+        steps.push({ title: 'Scale by 10 / 2', detail: `Multiply by 10 and halve (or double the other factor)` });
+      }
+      // Distributive split on smaller/second integer
+      const bStr = String(bInt);
+      if (bStr.length > 1) {
+        const parts = [];
+        for (let i = 0; i < bStr.length; i++) {
+          const d = Number(bStr[i]);
+          if (d !== 0) {
+            const p = d * Math.pow(10, bStr.length - 1 - i);
+            parts.push(`${aInt} × ${p} = ${aInt * p}`);
+          }
+        }
+        steps.push({ title: 'Split & multiply parts', detail: parts.join(' ; ') });
+        steps.push({ title: 'Sum partial products', detail: `Sum = ${intProd}` });
+      } else {
+        steps.push({ title: 'Direct mental product', detail: `${aInt} × ${bInt} = ${intProd}` });
+      }
+      if (totalDp > 0) {
+        steps.push({ title: `Shift decimal left ${totalDp} place${totalDp === 1 ? '' : 's'}`, detail: `${intProd} → ${productDisplay}` });
+      }
+      return { valid: true, aDisplay: String(aRaw).trim(), bDisplay: String(bRaw).trim(), totalDp, intProd, productDisplay, trick, steps };
+    }
+
+    // Fraction parser & step-by-step solver
+    function parseFractionInput(raw) {
+      const s = String(raw ?? '').trim().replace(/\s+/g, ' ');
+      if (!s) return { valid: false, n: 0, d: 1, whole: 0, num: 0, den: 1 };
+      let sign = 1, rest = s;
+      if (rest.startsWith('-')) { sign = -1; rest = rest.slice(1).trim(); }
+      else if (rest.startsWith('+')) { rest = rest.slice(1).trim(); }
+      // Mixed: "1 3/4"
+      const mixedMatch = rest.match(/^(\d+)\s+(\d+)\s*\/\s*(\d+)$/);
+      if (mixedMatch) {
+        const w = Number(mixedMatch[1]), num = Number(mixedMatch[2]), den = Number(mixedMatch[3]);
+        if (den === 0) return { valid: false };
+        return { valid: true, sign, whole: w, num, den, n: sign * (w * den + num), d: den, isMixed: true };
+      }
+      // Simple: "7/4"
+      const fracMatch = rest.match(/^(\d+)\s*\/\s*(\d+)$/);
+      if (fracMatch) {
+        const num = Number(fracMatch[1]), den = Number(fracMatch[2]);
+        if (den === 0) return { valid: false };
+        return { valid: true, sign, whole: 0, num, den, n: sign * num, d: den, isMixed: false };
+      }
+      // Whole number: "3"
+      const wholeMatch = rest.match(/^(\d+)$/);
+      if (wholeMatch) {
+        const w = Number(wholeMatch[1]);
+        return { valid: true, sign, whole: w, num: 0, den: 1, n: sign * w, d: 1, isMixed: false };
+      }
+      return { valid: false };
+    }
+
+    function formatMixed(n, d) {
+      if (d === 1) return `${n}`;
+      const sign = n < 0 ? '-' : '';
+      const absN = Math.abs(n);
+      if (absN < d) return `${sign}${absN}/${d}`;
+      const w = Math.trunc(absN / d), r = absN % d;
+      return r === 0 ? `${sign}${w}` : `${sign}${w} ${r}/${d}`;
+    }
+
+    function computeFractionSteps(op, aRaw, bRaw) {
+      const fA = parseFractionInput(aRaw);
+      const fB = op === 'simplify' ? { valid: true, n: 0, d: 1 } : parseFractionInput(bRaw);
+      if (!fA.valid || !fB.valid) return { valid: false, steps: [], summary: 'Enter valid fractions (e.g. 1 3/4 or 3/4)' };
+
+      const steps = [];
+      let n = fA.n, d = fA.d;
+      const opSym = op === 'add' ? '+' : op === 'sub' ? '−' : op === 'mul' ? '×' : op === 'div' ? '÷' : '';
+
+      if (op === 'simplify') {
+        steps.push({
+          title: 'Step 1: Read input fraction',
+          html: `Start with <b>${escapeHtml(aRaw.trim())}</b> → improper form ${fracHtml(fA.n, fA.d)}`,
+        });
+        const g = gcdInt(fA.n, fA.d);
+        n = fA.n / g; d = fA.d / g;
+        steps.push({
+          title: `Step 2: Divide by GCD (${g})`,
+          html: `gcd(${Math.abs(fA.n)}, ${fA.d}) = <b>${g}</b> → simplified ${fracHtml(n, d)}`,
+        });
+      } else {
+        if (fA.isMixed || fB.isMixed) {
+          steps.push({
+            title: 'Step 1: Convert mixed numbers to improper fractions',
+            html: `${escapeHtml(aRaw.trim())} = ${fracHtml(fA.n, fA.d)} &nbsp;${opSym}&nbsp; ${escapeHtml(bRaw.trim())} = ${fracHtml(fB.n, fB.d)}`,
+          });
+        }
+        if (op === 'add' || op === 'sub') {
+          const lcd = lcmInt(fA.d, fB.d);
+          const mulA = lcd / fA.d, mulB = lcd / fB.d;
+          const nA = fA.n * mulA, nB = fB.n * mulB;
+          steps.push({
+            title: `Step ${steps.length + 1}: Find Least Common Denominator (LCD)`,
+            html: `LCM(${fA.d}, ${fB.d}) = <b>${lcd}</b>`,
+          });
+          steps.push({
+            title: `Step ${steps.length + 1}: Write equivalent fractions`,
+            html: `${fracHtml(nA, lcd)} &nbsp;${opSym}&nbsp; ${fracHtml(nB, lcd)}`,
+          });
+          n = op === 'add' ? nA + nB : nA - nB;
+          d = lcd;
+          steps.push({
+            title: `Step ${steps.length + 1}: ${op === 'add' ? 'Add' : 'Subtract'} numerators`,
+            html: `${fracHtml(`${nA} ${opSym} ${nB}`, d)} = ${fracHtml(n, d)}`,
+          });
+        } else if (op === 'mul') {
+          n = fA.n * fB.n; d = fA.d * fB.d;
+          steps.push({
+            title: `Step ${steps.length + 1}: Multiply numerators & denominators`,
+            html: `${fracHtml(`${fA.n} × ${fB.n}`, `${fA.d} × ${fB.d}`)} = ${fracHtml(n, d)}`,
+          });
+        } else if (op === 'div') {
+          if (fB.n === 0) return { valid: false, steps: [], summary: 'Cannot divide by 0' };
+          const invN = fB.d * (fB.n < 0 ? -1 : 1), invD = Math.abs(fB.n);
+          steps.push({
+            title: `Step ${steps.length + 1}: Keep, Change, Flip (reciprocal)`,
+            html: `${fracHtml(fA.n, fA.d)} × ${fracHtml(invN, invD)}`,
+          });
+          n = fA.n * invN; d = fA.d * invD;
+          steps.push({
+            title: `Step ${steps.length + 1}: Multiply across`,
+            html: `= ${fracHtml(n, d)}`,
+          });
+        }
+
+        const g = gcdInt(n, d);
+        if (g > 1) {
+          n = n / g; d = d / g;
+          steps.push({
+            title: `Step ${steps.length + 1}: Simplify by GCD (${g})`,
+            html: `= ${fracHtml(n, d)}`,
+          });
+        }
+      }
+
+      if (d < 0) { n = -n; d = -d; }
+      const mixedStr = formatMixed(n, d);
+      const decVal = d !== 0 ? Number((n / d).toFixed(6)) : 0;
+      const pctVal = d !== 0 ? Number(((n / d) * 100).toFixed(2)) : 0;
+      if (d > 1 && Math.abs(n) >= d) {
+        steps.push({
+          title: `Step ${steps.length + 1}: Convert to mixed number`,
+          html: `${fracHtml(n, d)} = <b>${escapeHtml(mixedStr)}</b>`,
+        });
+      }
+      steps.push({
+        title: `Final forms`,
+        html: `Fraction: <b>${escapeHtml(mixedStr)}</b> &nbsp;·&nbsp; Decimal: <b>${decVal}</b> &nbsp;·&nbsp; Percent: <b>${pctVal}%</b>`,
+      });
+
+      return { valid: true, n, d, mixedStr, decVal, pctVal, steps, summary: `${mixedStr} (${decVal})` };
+    }
+
+    function attachDrag(el, item, handle) {
+      handle.classList.add('wb-drag-handle');
+      handle.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button')) return;
+        e.stopPropagation(); e.preventDefault();
+        const sx = e.clientX, sy = e.clientY, ox = item.x || 0, oy = item.y || 0;
+        el.classList.add('wb-dragging'); handle.setPointerCapture(e.pointerId);
+        const onMove = (ev) => { item.x = Math.max(0, Math.round(ox + ev.clientX - sx)); item.y = Math.max(0, Math.round(oy + ev.clientY - sy)); el.style.left = `${item.x}px`; el.style.top = `${item.y}px`; };
+        const onUp = () => { el.classList.remove('wb-dragging'); handle.removeEventListener('pointermove', onMove); handle.removeEventListener('pointerup', onUp); syncRoomState(); };
+        handle.addEventListener('pointermove', onMove); handle.addEventListener('pointerup', onUp);
+      });
+    }
+
+    // Auto-play timers keyed by card id
+    const autoPlayTimers = {};
+    function toggleAutoPlay(item, totalSteps) {
+      if (autoPlayTimers[item.id]) {
+        clearInterval(autoPlayTimers[item.id]);
+        delete autoPlayTimers[item.id];
+        renderBoard();
+        return;
+      }
+      item.stepIndex = 1;
+      renderBoard();
+      autoPlayTimers[item.id] = setInterval(() => {
+        const cur = Number(item.stepIndex ?? 1);
+        if (cur >= totalSteps) {
+          clearInterval(autoPlayTimers[item.id]);
+          delete autoPlayTimers[item.id];
+          renderBoard();
+          return;
+        }
+        item.stepIndex = cur + 1;
+        renderBoard();
+      }, 1150);
+    }
+
+    function buildLongDivisionCard(item) {
+      const calc = computeDivision(item.divisor, item.dividend, item.endingMode || 'dec');
+      const totalSteps = Math.max(1, calc.steps.length);
+      const activeStep = Math.max(1, Math.min(totalSteps, Number(item.stepIndex ?? totalSteps)));
+      const visibleSteps = calc.valid ? calc.steps.slice(0, activeStep) : [];
+      const lastStep = visibleSteps[visibleSteps.length - 1] || null;
+      const activePhase = !lastStep ? 0 : (activeStep < totalSteps && lastStep.nextDigit !== null ? 3 : 2);
+      const hasDec = ((item.endingMode || 'dec') === 'dec' && calc.decimalDigitsAdded > 0) || calc.hasGivenFrac;
+      const intLen = calc.integralLen, numDigits = calc.digits.length, divStr = String(calc.divisor || '1'), divCols = divStr.length;
+      const getGridCol = (c) => (1 + divCols + 1) + (hasDec && c >= intLen ? c + 1 : c);
+
+      const el = document.createElement('div');
+      el.className = 'wb-overlay-item wb-longdiv-card';
+      el.style.left = `${item.x || 0}px`; el.style.top = `${item.y || 0}px`;
+
+      const topBar = document.createElement('div');
+      topBar.className = 'flex items-center justify-between gap-2 text-[11px] font-bold mb-2 pb-1.5 border-b border-slate-200 dark:border-slate-700';
+      topBar.innerHTML = `<span class="text-indigo-700 dark:text-indigo-300">⟌ Long Division · ${escapeHtml(calc.originalDivisor)} ÷ ${escapeHtml(calc.originalDividend)} · Step ${activeStep}/${totalSteps}</span>`;
+      const controls = document.createElement('div'); controls.className = 'flex items-center gap-1';
+      const mkBtn = (l, cls, fn, dis = false) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.className = cls; b.disabled = dis; b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); return b; };
+      controls.append(
+        mkBtn('◀', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 disabled:opacity-40', () => { item.stepIndex = activeStep - 1; renderBoard(); }, activeStep <= 1),
+        mkBtn('▶', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 disabled:opacity-40', () => { item.stepIndex = activeStep + 1; renderBoard(); }, activeStep >= totalSteps),
+        mkBtn(autoPlayTimers[item.id] ? '⏸' : '⏯', 'px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700', () => toggleAutoPlay(item, totalSteps)),
+        mkBtn('All', 'px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300', () => { item.stepIndex = totalSteps; renderBoard(); }),
+        mkBtn('✎', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800', () => openDivModal('edit', item)),
+        mkBtn('×', 'px-1.5 py-0.5 rounded bg-rose-100 text-rose-700', () => { appState.wb.items = appState.wb.items.filter(x => x.id !== item.id); renderBoard(); syncRoomState(); })
+      );
+      topBar.appendChild(controls); el.appendChild(topBar);
+
+      if (calc.shifted) {
+        const sb = document.createElement('div');
+        sb.className = 'mb-2 px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 flex items-center justify-between text-[11px] font-semibold text-sky-800 dark:text-sky-200';
+        sb.innerHTML = `<span>Shift ×${calc.shiftFactor} (${calc.shiftDp} dp): <b>${escapeHtml(calc.originalDivisor)} → ${escapeHtml(calc.divisor)}</b> into <b>${escapeHtml(calc.originalDividend)} → ${escapeHtml(calc.dividend)}</b></span><span class="wb-dec-badge">Aligned</span>`;
+        el.appendChild(sb);
+      }
+
+      const body = document.createElement('div'); body.className = 'wb-ld-body';
+      const flow = document.createElement('div'); flow.className = 'wb-ld-flow';
+      flow.innerHTML = `<svg viewBox="0 0 44 190" class="absolute left-0 top-4 w-10 h-[176px] pointer-events-none text-slate-800 dark:text-slate-200"><path d="M 30 172 C 8 164, 8 24, 32 10" fill="none" stroke="currentColor" stroke-width="1.6" /><polygon points="34,7 25,9 30,16" fill="currentColor" /></svg><div class="absolute -left-2 top-1/2 -translate-y-1/2 -rotate-90 text-[11px] font-medium pointer-events-none">Repeat</div>`;
+      [{ s: '÷', n: 'Divide', c: 'wb-ld-c-div', i: 0 }, { s: '×', n: 'Multiply', c: 'wb-ld-c-mul', i: 1 }, { s: '−', n: 'Subtract', c: 'wb-ld-c-sub', i: 2 }, { s: '↓', n: 'Bring Down', c: 'wb-ld-c-br', i: 3 }].forEach(d => {
+        const r = document.createElement('div'); r.className = `wb-ld-step-row ${activePhase === d.i ? 'is-active' : ''}`;
+        r.innerHTML = `<span class="wb-ld-circle ${d.c}">${d.s}</span><span class="wb-ld-step-label">${d.n}</span>`; flow.appendChild(r);
+      });
+
+      const bracketWrap = document.createElement('div'); bracketWrap.className = 'wb-ld-bracket-wrap';
+      bracketWrap.innerHTML = `
+        <div class="wb-ld-pointer" style="top:2px; left:calc(66px + ${(numDigits + (hasDec ? 0.5 : 0)) * 0.675}ch); transform:translateX(-50%); text-align:center;">Quotient<div class="mx-auto w-[1.5px] h-2.5 bg-slate-500"></div></div>
+        <div class="wb-ld-pointer" style="top:62px; left:4px; display:flex; align-items:center; gap:4px;"><span>Divisor</span><span class="inline-block w-4 h-[1.5px] bg-slate-500"></span></div>
+        <div class="wb-ld-pointer" style="top:62px; right:4px; display:flex; align-items:center; gap:4px;"><span class="inline-block w-4 h-[1.5px] bg-slate-500"></span><span>Dividend</span></div>
+      `;
+      const colTracks = ['1.15ch'];
+      for (let d = 0; d < divCols; d++) colTracks.push('1.35ch');
+      for (let c = 0; c < numDigits; c++) { if (hasDec && c === intLen) colTracks.push('0.65ch'); colTracks.push('1.35ch'); }
+      const grid = document.createElement('div'); grid.className = 'wb-ld-grid'; grid.style.gridTemplateColumns = colTracks.join(' ');
+
+      let rowCursor = 1;
+      for (let c = 0; c < numDigits; c++) {
+        if (hasDec && c === intLen) {
+          const dotQ = document.createElement('div'); dotQ.className = 'wb-ld-dot text-sky-600'; dotQ.style.gridRow = String(rowCursor); dotQ.style.gridColumn = String(1 + divCols + 1 + intLen); dotQ.textContent = '.'; grid.appendChild(dotQ);
+        }
+        const st = visibleSteps.find(s => s.digitIndex === c);
+        const qCell = document.createElement('div'); qCell.className = `wb-ld-cell ${st?.isDecimal ? 'text-sky-600' : 'text-indigo-700 dark:text-indigo-300'}`; qCell.style.gridRow = String(rowCursor); qCell.style.gridColumn = String(getGridCol(c)); qCell.textContent = st ? String(st.qDigit) : ''; grid.appendChild(qCell);
+      }
+
+      rowCursor++;
+      const divCell = document.createElement('div'); divCell.style.gridRow = String(rowCursor); divCell.style.gridColumn = `2 / span ${divCols}`; divCell.className = 'text-right pr-1.5'; divCell.textContent = divStr; grid.appendChild(divCell);
+
+      const givenFracLen = calc.hasGivenFrac ? String(calc.dividend.split('.')[1] || '').length : 0;
+      for (let c = 0; c < numDigits; c++) {
+        if (hasDec && c === intLen) {
+          const dotD = document.createElement('div'); dotD.className = 'wb-ld-dot border-t-2 border-slate-900 dark:border-slate-100 pt-0.5 text-sky-600'; dotD.style.gridRow = String(rowCursor); dotD.style.gridColumn = String(1 + divCols + 1 + intLen); dotD.textContent = '.'; grid.appendChild(dotD);
+        }
+        const isAppended = c >= intLen + givenFracLen;
+        const dCell = document.createElement('div'); dCell.className = `wb-ld-cell border-t-2 border-slate-900 dark:border-slate-100 pt-0.5 ${isAppended ? 'text-sky-600' : ''}`;
+        if (c === 0) dCell.className += ' border-l-[2.5px] rounded-tl-[10px]';
+        dCell.style.gridRow = String(rowCursor); dCell.style.gridColumn = String(getGridCol(c)); dCell.textContent = String(calc.digits[c]); grid.appendChild(dCell);
+      }
+
+      const guides = [];
+      visibleSteps.forEach((s, idx) => {
+        rowCursor++;
+        const prodStr = String(s.prod), endCol = s.digitIndex, startCol = Math.max(0, endCol - prodStr.length + 1);
+        const mCell = document.createElement('div'); mCell.className = 'wb-ld-minus'; mCell.style.gridRow = String(rowCursor); mCell.style.gridColumn = String(Math.max(1, getGridCol(startCol) - 1)); mCell.textContent = '−'; grid.appendChild(mCell);
+        prodStr.split('').forEach((ch, pIdx) => { const pCell = document.createElement('div'); pCell.className = 'wb-ld-cell wb-ld-bar-row'; pCell.style.gridRow = String(rowCursor); pCell.style.gridColumn = String(getGridCol(startCol + pIdx)); pCell.textContent = ch; grid.appendChild(pCell); });
+        rowCursor++;
+        const remStr = String(s.rem), remStartCol = Math.max(0, endCol - remStr.length + 1);
+        remStr.split('').forEach((ch, rIdx) => { const rCell = document.createElement('div'); rCell.className = `wb-ld-cell ${idx === visibleSteps.length - 1 ? 'font-bold' : ''}`; rCell.style.gridRow = String(rowCursor); rCell.style.gridColumn = String(getGridCol(remStartCol + rIdx)); rCell.textContent = ch; grid.appendChild(rCell); });
+        if (s.nextDigit !== null && idx < totalSteps - 1) {
+          const nextCol = endCol + 1;
+          const bdCell = document.createElement('div'); bdCell.className = 'wb-ld-cell font-semibold text-sky-600'; bdCell.style.gridRow = String(rowCursor); bdCell.style.gridColumn = String(getGridCol(nextCol)); bdCell.textContent = String(s.nextDigit); grid.appendChild(bdCell);
+          guides.push({ colIdx: nextCol, rowIdx: idx });
+        }
+      });
+      bracketWrap.appendChild(grid);
+
+      if (guides.length > 0) {
+        const dashSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); dashSvg.setAttribute('class', 'absolute inset-0 w-full h-full pointer-events-none z-[1]');
+        guides.forEach(({ colIdx, rowIdx }) => {
+          const xPx = 66 + (1.15 + divCols * 1.35 + (hasDec && colIdx >= intLen ? 0.65 : 0) + (colIdx + 0.5) * 1.35) * 11.2;
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          line.setAttribute('x1', String(xPx)); line.setAttribute('y1', '82'); line.setAttribute('x2', String(xPx)); line.setAttribute('y2', String(Math.max(106, 128 + rowIdx * 52)));
+          line.setAttribute('stroke', '#0284c7'); line.setAttribute('stroke-width', '1.8'); line.setAttribute('stroke-dasharray', '4 3');
+          dashSvg.appendChild(line);
+        });
+        bracketWrap.appendChild(dashSvg);
+      }
+
+      const remPtr = document.createElement('div'); remPtr.className = 'wb-ld-pointer flex items-center gap-1.5'; remPtr.style.bottom = '14px'; remPtr.style.right = '4px';
+      remPtr.innerHTML = `<span class="inline-block w-4 h-[1.5px] bg-slate-500"></span><span>Remainder</span>`; bracketWrap.appendChild(remPtr);
+
+      body.append(flow, bracketWrap); el.appendChild(body);
+      const footer = document.createElement('div'); footer.className = 'mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold';
+      footer.innerHTML = `<span class="px-2 py-0.5 rounded wb-pill-q">Quotient: ${escapeHtml(activeStep === totalSteps ? calc.quotientDisplay : visibleSteps.map(s => (hasDec && s.digitIndex === intLen ? '.' : '') + s.qDigit).join(''))}</span><span class="px-2 py-0.5 rounded wb-pill-r">Ending: ${escapeHtml(activeStep === totalSteps ? calc.endingLabel : `R ${lastStep?.rem ?? 0}`)}</span>`;
+      el.appendChild(footer);
+      attachDrag(el, item, topBar);
+      return el;
+    }
+
+    function buildQuickDivisionCard(item) {
+      const calc = computeDivision(item.divisor, item.dividend, item.endingMode || 'dec');
+      const totalSteps = Math.max(1, calc.steps.length);
+      const activeStep = Math.max(1, Math.min(totalSteps, Number(item.stepIndex ?? totalSteps)));
+      const visibleSteps = calc.valid ? calc.steps.slice(0, activeStep) : [];
+      const quotientOnTop = (item.quotientPos || 'top') === 'top';
+      const hasDec = ((item.endingMode || 'dec') === 'dec' && calc.decimalDigitsAdded > 0) || calc.hasGivenFrac;
+      const intLen = calc.integralLen, numDigits = calc.digits.length, divStr = String(calc.divisor || '1');
+
+      const el = document.createElement('div'); el.className = 'wb-overlay-item wb-quickdiv-card';
+      el.style.left = `${item.x || 0}px`; el.style.top = `${item.y || 0}px`;
+
+      const topBar = document.createElement('div'); topBar.className = 'flex items-center justify-between gap-2 text-[11px] font-bold mb-2 pb-1.5 border-b border-amber-200 dark:border-amber-800/70';
+      topBar.innerHTML = `<span class="text-amber-700 dark:text-amber-300">⚡ Quick Division · ${escapeHtml(calc.originalDivisor)} ÷ ${escapeHtml(calc.originalDividend)} · Step ${activeStep}/${totalSteps}</span>`;
+      const controls = document.createElement('div'); controls.className = 'flex items-center gap-1';
+      const mkBtn = (l, cls, fn, dis = false) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.className = cls; b.disabled = dis; b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); return b; };
+      controls.append(
+        mkBtn(quotientOnTop ? 'Q: Top' : 'Q: Bot', 'px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200', () => { item.quotientPos = quotientOnTop ? 'bottom' : 'top'; renderBoard(); }),
+        mkBtn('◀', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 disabled:opacity-40', () => { item.stepIndex = activeStep - 1; renderBoard(); }, activeStep <= 1),
+        mkBtn('▶', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 disabled:opacity-40', () => { item.stepIndex = activeStep + 1; renderBoard(); }, activeStep >= totalSteps),
+        mkBtn(autoPlayTimers[item.id] ? '⏸' : '⏯', 'px-1.5 py-0.5 rounded bg-amber-100 text-amber-800', () => toggleAutoPlay(item, totalSteps)),
+        mkBtn('All', 'px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700', () => { item.stepIndex = totalSteps; renderBoard(); }),
+        mkBtn('✎', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800', () => openDivModal('edit', item)),
+        mkBtn('×', 'px-1.5 py-0.5 rounded bg-rose-100 text-rose-700', () => { appState.wb.items = appState.wb.items.filter(x => x.id !== item.id); renderBoard(); syncRoomState(); })
+      );
+      topBar.appendChild(controls); el.appendChild(topBar);
+
+      const colTracks = ['auto'];
+      for (let c = 0; c < numDigits; c++) { if (hasDec && c === intLen) colTracks.push('0.8ch'); colTracks.push('minmax(2.1ch, auto)'); }
+      const gridWrap = document.createElement('div'); gridWrap.className = 'py-2.5 px-2 flex justify-center overflow-x-auto';
+      const grid = document.createElement('div'); grid.className = 'wb-qd-grid'; grid.style.gridTemplateColumns = colTracks.join(' ');
+      const getCol = (c) => 2 + c + (hasDec && c >= intLen ? 1 : 0);
+      const qRow = quotientOnTop ? 1 : 2, dRow = quotientOnTop ? 2 : 1;
+
+      const carryByDigit = {};
+      visibleSteps.forEach((s, idx) => { if (s.rem > 0 && (idx < visibleSteps.length - 1 || activeStep < totalSteps)) carryByDigit[s.digitIndex + 1] = s.rem; });
+
+      for (let c = 0; c < numDigits; c++) {
+        if (hasDec && c === intLen) { const dotQ = document.createElement('div'); dotQ.className = 'text-center text-sky-600 font-bold'; dotQ.style.gridRow = String(qRow); dotQ.style.gridColumn = String(2 + intLen); dotQ.textContent = '.'; grid.appendChild(dotQ); }
+        const st = visibleSteps.find(s => s.digitIndex === c);
+        const qCell = document.createElement('div'); qCell.className = `wb-qd-cell ${st?.isDecimal ? 'text-sky-600' : 'text-indigo-700 dark:text-indigo-300'}`; qCell.style.gridRow = String(qRow); qCell.style.gridColumn = String(getCol(c)); qCell.textContent = st ? String(st.qDigit) : ''; grid.appendChild(qCell);
+      }
+
+      const divCell = document.createElement('div'); divCell.style.gridRow = String(dRow); divCell.style.gridColumn = '1'; divCell.className = 'pr-2.5 text-right font-bold'; divCell.textContent = divStr; grid.appendChild(divCell);
+      const borderClass = quotientOnTop ? 'border-t-[2.5px] border-slate-900 dark:border-slate-100 pt-1.5' : 'border-b-[2.5px] border-slate-900 dark:border-slate-100 pb-1.5';
+      const givenFracLen = calc.hasGivenFrac ? String(calc.dividend.split('.')[1] || '').length : 0;
+      for (let c = 0; c < numDigits; c++) {
+        if (hasDec && c === intLen) { const dotD = document.createElement('div'); dotD.className = `text-center text-sky-600 font-bold ${borderClass}`; dotD.style.gridRow = String(dRow); dotD.style.gridColumn = String(2 + intLen); dotD.textContent = '.'; grid.appendChild(dotD); }
+        const dCell = document.createElement('div'); dCell.className = `wb-qd-cell ${borderClass} ${c >= intLen + givenFracLen ? 'text-sky-600' : ''}`;
+        if (c === 0) dCell.className += quotientOnTop ? ' border-l-[2.5px] rounded-tl-[10px]' : ' border-l-[2.5px] rounded-bl-[10px]';
+        dCell.style.gridRow = String(dRow); dCell.style.gridColumn = String(getCol(c));
+        if (carryByDigit[c] !== undefined) { const ce = document.createElement('span'); ce.className = 'wb-qd-carry'; ce.textContent = String(carryByDigit[c]); dCell.appendChild(ce); }
+        const ds = document.createElement('span'); ds.textContent = String(calc.digits[c]); dCell.appendChild(ds); grid.appendChild(dCell);
+      }
+      gridWrap.appendChild(grid); el.appendChild(gridWrap);
+
+      const breakdown = document.createElement('div'); breakdown.className = 'mt-1 p-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/80 space-y-1 text-[11px] font-mono';
+      visibleSteps.forEach((s, idx) => {
+        const row = document.createElement('div'); row.className = 'flex items-center justify-between gap-2';
+        row.innerHTML = `<span><b>Step ${s.step}:</b> ${s.working} ÷ ${escapeHtml(divStr)} = <b>${s.qDigit}</b> r <b>${s.rem}</b></span><span>${idx === totalSteps - 1 && s.rem === 0 ? 'Done!' : `carry ${s.rem}`}</span>`;
+        breakdown.appendChild(row);
+      });
+      el.appendChild(breakdown);
+
+      const footer = document.createElement('div'); footer.className = 'mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold';
+      footer.innerHTML = `<span class="px-2 py-0.5 rounded wb-pill-q">Result: ${escapeHtml(activeStep === totalSteps ? calc.quotientDisplay : visibleSteps.map(s => (hasDec && s.digitIndex === intLen ? '.' : '') + s.qDigit).join(''))}</span><span class="px-2 py-0.5 rounded wb-pill-r">Ending: ${escapeHtml(activeStep === totalSteps ? calc.endingLabel : `R ${visibleSteps[visibleSteps.length - 1]?.rem ?? 0}`)}</span>`;
+      el.appendChild(footer);
+      attachDrag(el, item, topBar);
+      return el;
+    }
+
+    function buildMultiplicationCard(item) {
+      const calc = computeMultiplication(item.multiplicand, item.multiplier);
+      const totalSteps = Math.max(1, calc.partialRows.length + 1);
+      const activeStep = Math.max(1, Math.min(totalSteps, Number(item.stepIndex ?? totalSteps)));
+      const showFinalSum = activeStep >= totalSteps;
+      const visiblePartials = calc.valid ? calc.partialRows.slice(0, Math.min(calc.partialRows.length, activeStep)) : [];
+      const showDecShift = item.showDecimalShift !== false;
+
+      const el = document.createElement('div'); el.className = 'wb-overlay-item wb-mult-card';
+      el.style.left = `${item.x || 0}px`; el.style.top = `${item.y || 0}px`;
+
+      const topBar = document.createElement('div'); topBar.className = 'flex items-center justify-between gap-2 text-[11px] font-bold mb-2 pb-1.5 border-b border-violet-200 dark:border-violet-800/70';
+      topBar.innerHTML = `<span class="text-violet-700 dark:text-violet-300">✕ Multiplication · Step ${activeStep}/${totalSteps}</span>`;
+      const controls = document.createElement('div'); controls.className = 'flex items-center gap-1';
+      const mkBtn = (l, cls, fn, dis = false) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.className = cls; b.disabled = dis; b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); return b; };
+      controls.append(
+        mkBtn(showDecShift ? 'DP: On' : 'DP: Off', 'px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200', () => { item.showDecimalShift = !showDecShift; renderBoard(); }),
+        mkBtn('◀', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 disabled:opacity-40', () => { item.stepIndex = activeStep - 1; renderBoard(); }, activeStep <= 1),
+        mkBtn('▶', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 disabled:opacity-40', () => { item.stepIndex = activeStep + 1; renderBoard(); }, activeStep >= totalSteps),
+        mkBtn('All', 'px-1.5 py-0.5 rounded bg-violet-50 text-violet-700', () => { item.stepIndex = totalSteps; renderBoard(); }),
+        mkBtn('✎', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800', () => openMultModal('edit', item)),
+        mkBtn('×', 'px-1.5 py-0.5 rounded bg-rose-100 text-rose-700', () => { appState.wb.items = appState.wb.items.filter(x => x.id !== item.id); renderBoard(); syncRoomState(); })
+      );
+      topBar.appendChild(controls); el.appendChild(topBar);
+
+      if (showDecShift && calc.totalDp > 0) {
+        const dpBanner = document.createElement('div');
+        dpBanner.className = 'mb-2 px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/50 border border-sky-200 flex items-center justify-between text-[11px] font-semibold text-sky-800 dark:text-sky-200';
+        dpBanner.innerHTML = `<span>Decimal Rule: ${calc.aDp} dp + ${calc.bDp} dp = <b>${calc.totalDp} dp total</b></span><span class="wb-dec-badge">Shift ${calc.totalDp}</span>`;
+        el.appendChild(dpBanner);
+      }
+
+      const totalStr = calc.rawProductStr;
+      const cols = Math.max(calc.aStr.length, calc.bStr.length + 1, totalStr.length) + 1;
+      const grid = document.createElement('div'); grid.className = 'wb-mult-grid mx-auto my-2'; grid.style.gridTemplateColumns = `repeat(${cols}, 1.45ch)`;
+
+      let row = 1;
+      calc.aStr.split('').forEach((ch, idx) => { const c = document.createElement('div'); c.className = 'text-center'; c.style.gridRow = String(row); c.style.gridColumn = String(cols - calc.aStr.length + idx + 1); c.textContent = ch; grid.appendChild(c); });
+      row++;
+      const op = document.createElement('div'); op.className = 'text-center text-violet-600 font-bold border-b-2 border-slate-900 dark:border-slate-100 pb-1'; op.style.gridRow = String(row); op.style.gridColumn = String(cols - calc.bStr.length); op.textContent = '×'; grid.appendChild(op);
+      calc.bStr.split('').forEach((ch, idx) => { const c = document.createElement('div'); c.className = 'text-center border-b-2 border-slate-900 dark:border-slate-100 pb-1'; c.style.gridRow = String(row); c.style.gridColumn = String(cols - calc.bStr.length + idx + 1); c.textContent = ch; grid.appendChild(c); });
+      row++;
+
+      visiblePartials.forEach((pr, pIdx) => {
+        const rawStr = String(pr.rawValue), isLast = pIdx === visiblePartials.length - 1;
+        const bCls = (showFinalSum && isLast) ? 'border-b-2 border-slate-900 dark:border-slate-100 pb-1' : '';
+        rawStr.split('').forEach((ch, idx) => { const c = document.createElement('div'); c.className = `text-center ${bCls}`; c.style.gridRow = String(row); c.style.gridColumn = String(cols - pr.shift - rawStr.length + idx + 1); c.textContent = ch; grid.appendChild(c); });
+        for (let z = 0; z < pr.shift; z++) { const zc = document.createElement('div'); zc.className = `text-center wb-mult-zero-ghost ${bCls}`; zc.style.gridRow = String(row); zc.style.gridColumn = String(cols - z); zc.textContent = '0'; grid.appendChild(zc); }
+        row++;
+      });
+
+      if (showFinalSum) {
+        const splitIdx = (showDecShift && calc.totalDp > 0) ? totalStr.length - calc.totalDp : -1;
+        totalStr.split('').forEach((ch, idx) => {
+          const c = document.createElement('div'); c.className = `text-center font-extrabold border-b-[3px] border-double border-slate-900 dark:border-slate-100 pb-1 ${splitIdx >= 0 && idx >= splitIdx ? 'text-sky-600' : 'text-emerald-700 dark:text-emerald-300'}`;
+          c.style.gridRow = String(row); c.style.gridColumn = String(cols - totalStr.length + idx + 1); c.textContent = (idx === splitIdx ? '.' : '') + ch; grid.appendChild(c);
+        });
+      }
+      el.appendChild(grid);
+
+      const footer = document.createElement('div'); footer.className = 'mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold';
+      footer.innerHTML = `<span class="px-2 py-0.5 rounded wb-pill-m">Expression: ${escapeHtml(calc.aDisplay)} × ${escapeHtml(calc.bDisplay)}</span><span class="px-2 py-0.5 rounded wb-pill-r">Product: ${escapeHtml(calc.productDisplay)}</span>`;
+      el.appendChild(footer);
+      attachDrag(el, item, topBar);
+      return el;
+    }
+
+    function buildQuickMultiplicationCard(item) {
+      const calc = computeQuickMultiplication(item.a, item.b);
+      const totalSteps = Math.max(1, calc.steps.length);
+      const activeStep = Math.max(1, Math.min(totalSteps, Number(item.stepIndex ?? totalSteps)));
+      const visibleSteps = calc.valid ? calc.steps.slice(0, activeStep) : [];
+
+      const el = document.createElement('div'); el.className = 'wb-overlay-item wb-quickmult-card';
+      el.style.left = `${item.x || 0}px`; el.style.top = `${item.y || 0}px`;
+
+      const topBar = document.createElement('div'); topBar.className = 'flex items-center justify-between gap-2 text-[11px] font-bold mb-2 pb-1.5 border-b border-teal-200 dark:border-teal-800/70';
+      topBar.innerHTML = `<span class="text-teal-700 dark:text-teal-300">⚡ Quick × · ${escapeHtml(calc.aDisplay)} × ${escapeHtml(calc.bDisplay)} · Step ${activeStep}/${totalSteps}</span>`;
+      const controls = document.createElement('div'); controls.className = 'flex items-center gap-1';
+      const mkBtn = (l, cls, fn, dis = false) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.className = cls; b.disabled = dis; b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); return b; };
+      controls.append(
+        mkBtn('◀', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 disabled:opacity-40', () => { item.stepIndex = activeStep - 1; renderBoard(); }, activeStep <= 1),
+        mkBtn('▶', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 disabled:opacity-40', () => { item.stepIndex = activeStep + 1; renderBoard(); }, activeStep >= totalSteps),
+        mkBtn(autoPlayTimers[item.id] ? '⏸' : '⏯', 'px-1.5 py-0.5 rounded bg-teal-100 text-teal-800', () => toggleAutoPlay(item, totalSteps)),
+        mkBtn('All', 'px-1.5 py-0.5 rounded bg-teal-50 text-teal-700', () => { item.stepIndex = totalSteps; renderBoard(); }),
+        mkBtn('✎', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800', () => openQuickMultModal('edit', item)),
+        mkBtn('×', 'px-1.5 py-0.5 rounded bg-rose-100 text-rose-700', () => { appState.wb.items = appState.wb.items.filter(x => x.id !== item.id); renderBoard(); syncRoomState(); })
+      );
+      topBar.appendChild(controls); el.appendChild(topBar);
+
+      const list = document.createElement('div'); list.className = 'space-y-1.5 text-xs';
+      visibleSteps.forEach((st, idx) => {
+        const row = document.createElement('div');
+        row.className = `p-2 rounded-xl border ${idx === visibleSteps.length - 1 ? 'bg-teal-50/90 dark:bg-teal-950/40 border-teal-300 dark:border-teal-700' : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700'}`;
+        row.innerHTML = `<div class="font-semibold text-[11px] text-teal-800 dark:text-teal-300">${escapeHtml(st.title)}</div><div class="font-mono text-[11px] mt-0.5">${escapeHtml(st.detail)}</div>`;
+        list.appendChild(row);
+      });
+      el.appendChild(list);
+
+      const footer = document.createElement('div'); footer.className = 'mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold';
+      footer.innerHTML = `<span class="px-2 py-0.5 rounded wb-pill-t">Strategy: ${escapeHtml(calc.trick)}</span><span class="px-2 py-0.5 rounded wb-pill-r">Answer: ${escapeHtml(activeStep === totalSteps ? calc.productDisplay : '…')}</span>`;
+      el.appendChild(footer);
+      attachDrag(el, item, topBar);
+      return el;
+    }
+
+    function buildFractionCard(item) {
+      const calc = computeFractionSteps(item.op || 'add', item.a, item.b);
+      const totalSteps = Math.max(1, calc.steps.length);
+      const activeStep = Math.max(1, Math.min(totalSteps, Number(item.stepIndex ?? totalSteps)));
+      const visibleSteps = calc.valid ? calc.steps.slice(0, activeStep) : [];
+
+      const el = document.createElement('div'); el.className = 'wb-overlay-item wb-frac-card';
+      el.style.left = `${item.x || 0}px`; el.style.top = `${item.y || 0}px`;
+
+      const topBar = document.createElement('div'); topBar.className = 'flex items-center justify-between gap-2 text-[11px] font-bold mb-2 pb-1.5 border-b border-pink-200 dark:border-pink-800/70';
+      topBar.innerHTML = `<span class="text-pink-700 dark:text-pink-300">½ Fractions (${escapeHtml((item.op || 'add').toUpperCase())}) · Step ${activeStep}/${totalSteps}</span>`;
+      const controls = document.createElement('div'); controls.className = 'flex items-center gap-1';
+      const mkBtn = (l, cls, fn, dis = false) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.className = cls; b.disabled = dis; b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); return b; };
+      controls.append(
+        mkBtn('◀', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 disabled:opacity-40', () => { item.stepIndex = activeStep - 1; renderBoard(); }, activeStep <= 1),
+        mkBtn('▶', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 disabled:opacity-40', () => { item.stepIndex = activeStep + 1; renderBoard(); }, activeStep >= totalSteps),
+        mkBtn(autoPlayTimers[item.id] ? '⏸' : '⏯', 'px-1.5 py-0.5 rounded bg-pink-100 text-pink-800', () => toggleAutoPlay(item, totalSteps)),
+        mkBtn('All', 'px-1.5 py-0.5 rounded bg-pink-50 text-pink-700', () => { item.stepIndex = totalSteps; renderBoard(); }),
+        mkBtn('✎', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800', () => openFracModal('edit', item)),
+        mkBtn('×', 'px-1.5 py-0.5 rounded bg-rose-100 text-rose-700', () => { appState.wb.items = appState.wb.items.filter(x => x.id !== item.id); renderBoard(); syncRoomState(); })
+      );
+      topBar.appendChild(controls); el.appendChild(topBar);
+
+      if (!calc.valid) {
+        el.innerHTML += `<div class="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs">${escapeHtml(calc.summary)}</div>`;
+        attachDrag(el, item, topBar);
+        return el;
+      }
+
+      const list = document.createElement('div'); list.className = 'space-y-1.5 text-xs';
+      visibleSteps.forEach((st, idx) => {
+        const row = document.createElement('div');
+        row.className = `p-2 rounded-xl border ${idx === visibleSteps.length - 1 ? 'bg-pink-50/90 dark:bg-pink-950/40 border-pink-300 dark:border-pink-700' : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700'}`;
+        row.innerHTML = `<div class="font-semibold text-[11px] text-pink-800 dark:text-pink-300">${escapeHtml(st.title)}</div><div class="mt-1 flex flex-wrap items-center gap-1">${st.html}</div>`;
+        list.appendChild(row);
+      });
+      el.appendChild(list);
+
+      const footer = document.createElement('div'); footer.className = 'mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold';
+      footer.innerHTML = `<span class="px-2 py-0.5 rounded wb-pill-f">Result: ${escapeHtml(activeStep === totalSteps ? calc.mixedStr : '…')}</span><span class="px-2 py-0.5 rounded wb-pill-r">${calc.decVal} · ${calc.pctVal}%</span>`;
+      el.appendChild(footer);
+      attachDrag(el, item, topBar);
+      return el;
+    }
+
+    function buildTextOrMathCard(item) {
+      const el = document.createElement('div'); el.className = 'wb-overlay-item min-w-[180px] max-w-[360px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 shadow-md p-2.5';
+      el.style.left = `${item.x || 0}px`; el.style.top = `${item.y || 0}px`;
+      const bar = document.createElement('div'); bar.className = 'flex items-center justify-between text-[10px] font-bold text-slate-400 mb-1 pb-1 border-b border-slate-100 dark:border-slate-800';
+      bar.innerHTML = `<span>${item.kind === 'math' ? 'KaTeX' : item.kind === 'box' ? 'Response Box' : 'Book Snippet'}</span>`;
+      const del = document.createElement('button'); del.type = 'button'; del.textContent = '×'; del.className = 'text-rose-500 px-1';
+      del.addEventListener('click', (e) => { e.stopPropagation(); appState.wb.items = appState.wb.items.filter(x => x.id !== item.id); renderBoard(); syncRoomState(); });
+      bar.appendChild(del); el.appendChild(bar);
+      const body = document.createElement('div'); body.className = 'text-xs whitespace-pre-wrap outline-none'; body.contentEditable = 'true';
+      if (item.kind === 'math' && window.katex) { try { katex.render(item.text || 'x^2', body, { throwOnError: false }); } catch { body.textContent = item.text || ''; } }
+      else body.textContent = item.text || '';
+      body.addEventListener('blur', () => { item.text = body.textContent; syncRoomState(); });
+      el.appendChild(body); attachDrag(el, item, bar);
+      return el;
+    }
+
+    const canvas = document.getElementById('wbCanvas'), ctx = canvas.getContext('2d'), overlaysEl = document.getElementById('wbOverlays');
+
+    function renderBoard() {
+      const rect = canvas.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      const isDark = document.documentElement.classList.contains('dark');
+      appState.wb.strokes.forEach(st => {
+        if (!st.points?.length) return;
+        ctx.save(); ctx.beginPath(); ctx.strokeStyle = st.color || (isDark ? '#e2e8f0' : '#0f172a'); ctx.lineWidth = st.size || 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.moveTo(st.points[0].x, st.points[0].y);
+        for (let i = 1; i < st.points.length; i++) ctx.lineTo(st.points[i].x, st.points[i].y);
+        ctx.stroke(); ctx.restore();
+      });
+      overlaysEl.innerHTML = '';
+      appState.wb.items.forEach(item => {
+        if (item.kind === 'longdiv') overlaysEl.appendChild(buildLongDivisionCard(item));
+        else if (item.kind === 'quickdiv') overlaysEl.appendChild(buildQuickDivisionCard(item));
+        else if (item.kind === 'multiply') overlaysEl.appendChild(buildMultiplicationCard(item));
+        else if (item.kind === 'quickmult') overlaysEl.appendChild(buildQuickMultiplicationCard(item));
+        else if (item.kind === 'fraction') overlaysEl.appendChild(buildFractionCard(item));
+        else overlaysEl.appendChild(buildTextOrMathCard(item));
+      });
+    }
+
+    function resizeCanvas() {
+      const wrap = document.getElementById('wbCanvasWrap'), rect = wrap.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(rect.width * dpr); canvas.height = Math.floor(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); renderBoard();
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    // Canvas drawing
+    canvas.addEventListener('pointerdown', (e) => {
+      const r = canvas.getBoundingClientRect(), pt = { x: e.clientX - r.left, y: e.clientY - r.top };
+      if (appState.wb.tool === 'eraser') {
+        appState.wb.undoStack.push(JSON.stringify(appState.wb.strokes));
+        appState.wb.strokes = appState.wb.strokes.filter(s => !s.points.some(p => Math.hypot(p.x - pt.x, p.y - pt.y) < 18));
+        renderBoard(); syncRoomState(); return;
+      }
+      if (appState.wb.tool === 'text' || appState.wb.tool === 'math') {
+        appState.wb.items.push({ id: 'txt-' + Date.now(), kind: appState.wb.tool, x: pt.x, y: pt.y, text: appState.wb.tool === 'math' ? '\\frac{58.6}{0.4} = 146.5' : 'Note...' });
+        renderBoard(); syncRoomState(); return;
+      }
+      appState.wb.isDrawing = true; appState.wb.currentStroke = { points: [pt], color: appState.wb.color, size: appState.wb.size };
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!appState.wb.isDrawing || !appState.wb.currentStroke) return;
+      const r = canvas.getBoundingClientRect(), pt = { x: e.clientX - r.left, y: e.clientY - r.top };
+      const pts = appState.wb.currentStroke.points, prev = pts[pts.length - 1]; pts.push(pt);
+      ctx.save(); ctx.beginPath(); ctx.strokeStyle = document.documentElement.classList.contains('dark') ? '#e2e8f0' : '#0f172a'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.moveTo(prev.x, prev.y); ctx.lineTo(pt.x, pt.y); ctx.stroke(); ctx.restore();
+    });
+    const stopDraw = () => {
+      if (!appState.wb.isDrawing) return;
+      appState.wb.isDrawing = false;
+      if (appState.wb.currentStroke?.points.length > 1) { appState.wb.undoStack.push(JSON.stringify(appState.wb.strokes)); appState.wb.strokes.push(appState.wb.currentStroke); syncRoomState(); }
+      appState.wb.currentStroke = null;
+    };
+    canvas.addEventListener('pointerup', stopDraw); canvas.addEventListener('pointercancel', stopDraw);
+
+    // Modals & capture-phase delegation
+    let divModalCtx = null, divModalEnd = 'dec', multModalCtx = null, multModalMode = 'standard';
+    let qmultModalCtx = null, fracModalCtx = null, fracModalOp = 'add';
+
+    function closeAllMathModals() {
+      ['divModal', 'multModal', 'quickMultModal', 'fracModal', 'roomModal'].forEach(id => {
+        const m = document.getElementById(id); m.classList.add('hidden'); m.style.display = 'none';
+      });
+    }
+    function showModal(id) {
+      closeAllMathModals();
+      const m = document.getElementById(id); m.classList.remove('hidden'); m.style.display = 'flex';
+    }
+
+    function setDivEnd(mode) {
+      divModalEnd = mode;
+      document.querySelectorAll('.div-end-btn').forEach(b => { b.className = b.dataset.divEnd === mode ? 'div-end-btn px-2 py-0.5 rounded-md font-semibold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'div-end-btn px-2 py-0.5 rounded-md font-medium text-slate-600 dark:text-slate-400'; });
+      const calc = computeDivision(document.getElementById('divInputDivisor').value, document.getElementById('divInputDividend').value, divModalEnd);
+      document.getElementById('divLivePreview').innerHTML = calc.valid ? `<div class="flex justify-between font-bold"><span>Quotient: ${escapeHtml(calc.quotientDisplay)}</span><span>Ending: ${escapeHtml(calc.endingLabel)}</span></div>` : `<div class="text-rose-600">Enter valid numbers.</div>`;
+    }
+    function openDivModal(mode, targetOrKind) {
+      const isEdit = mode === 'edit';
+      divModalCtx = isEdit ? { mode: 'edit', item: targetOrKind } : { mode: 'create', kind: targetOrKind };
+      const kind = isEdit ? targetOrKind.kind : targetOrKind;
+      document.getElementById('divModalTitle').textContent = kind === 'quickdiv' ? 'Configure Quick Division (Decimals OK)' : 'Configure Long Division (Decimals OK)';
+      document.getElementById('divInputDivisor').value = isEdit ? targetOrKind.divisor : '0.4';
+      document.getElementById('divInputDividend').value = isEdit ? targetOrKind.dividend : '58.6';
+      document.getElementById('btnDeleteDiv').classList.toggle('hidden', !isEdit);
+      setDivEnd(isEdit ? (targetOrKind.endingMode || 'dec') : 'dec');
+      showModal('divModal');
+    }
+
+    function setMultMode(mode) {
+      multModalMode = mode;
+      document.querySelectorAll('.mult-mode-btn').forEach(b => { b.className = b.dataset.multMode === mode ? 'mult-mode-btn px-2.5 py-0.5 rounded-md font-semibold bg-white dark:bg-slate-700 text-violet-600 dark:text-violet-300 shadow-sm' : 'mult-mode-btn px-2.5 py-0.5 rounded-md font-medium text-slate-600 dark:text-slate-400'; });
+      const calc = computeMultiplication(document.getElementById('multInputA').value, document.getElementById('multInputB').value);
+      document.getElementById('multLivePreview').innerHTML = calc.valid ? `<div class="flex justify-between font-bold"><span>Product: ${escapeHtml(calc.productDisplay)}</span><span>Partial rows: ${calc.partialRows.length}</span></div>` : `<div class="text-rose-600">Enter valid numbers.</div>`;
+    }
+    function openMultModal(mode, item) {
+      const isEdit = mode === 'edit';
+      multModalCtx = isEdit ? { mode: 'edit', item } : { mode: 'create' };
+      document.getElementById('multInputA').value = isEdit ? item.multiplicand : '12.5';
+      document.getElementById('multInputB').value = isEdit ? item.multiplier : '0.4';
+      document.getElementById('btnDeleteMult').classList.toggle('hidden', !isEdit);
+      setMultMode(isEdit ? (item.displayMode || 'standard') : 'standard');
+      showModal('multModal');
+    }
+
+    function refreshQuickMultPreview() {
+      const calc = computeQuickMultiplication(document.getElementById('qmultInputA').value, document.getElementById('qmultInputB').value);
+      document.getElementById('qmultLivePreview').innerHTML = calc.valid
+        ? `<div class="flex justify-between font-bold text-teal-800 dark:text-teal-300"><span>Trick: ${escapeHtml(calc.trick)}</span><span>Answer: ${escapeHtml(calc.productDisplay)}</span></div><div class="text-[11px] mt-1">${calc.steps.length} step(s)</div>`
+        : `<div class="text-rose-600">Enter valid numbers.</div>`;
+    }
+    function openQuickMultModal(mode, item) {
+      const isEdit = mode === 'edit';
+      qmultModalCtx = isEdit ? { mode: 'edit', item } : { mode: 'create' };
+      document.getElementById('qmultInputA').value = isEdit ? item.a : '25';
+      document.getElementById('qmultInputB').value = isEdit ? item.b : '36';
+      document.getElementById('btnDeleteQuickMult').classList.toggle('hidden', !isEdit);
+      refreshQuickMultPreview();
+      showModal('quickMultModal');
+    }
+
+    function setFracOp(op) {
+      fracModalOp = op;
+      document.querySelectorAll('.frac-op-btn').forEach(b => {
+        b.className = b.dataset.fracOp === op
+          ? 'frac-op-btn px-2.5 py-1 rounded-lg font-semibold bg-pink-600 text-white'
+          : 'frac-op-btn px-2.5 py-1 rounded-lg font-medium border border-slate-300 dark:border-slate-700';
+      });
+      document.getElementById('fracInputBWrap').classList.toggle('hidden', op === 'simplify');
+      const calc = computeFractionSteps(op, document.getElementById('fracInputA').value, document.getElementById('fracInputB').value);
+      document.getElementById('fracLivePreview').innerHTML = calc.valid
+        ? `<div class="font-bold text-pink-800 dark:text-pink-300">Result: ${escapeHtml(calc.mixedStr)} · Decimal: ${calc.decVal} · ${calc.pctVal}%</div><div class="text-[11px] text-slate-600 dark:text-slate-300">${calc.steps.length} step-by-step stages</div>`
+        : `<div class="text-rose-600">${escapeHtml(calc.summary)}</div>`;
+    }
+    function openFracModal(mode, item) {
+      const isEdit = mode === 'edit';
+      fracModalCtx = isEdit ? { mode: 'edit', item } : { mode: 'create' };
+      document.getElementById('fracInputA').value = isEdit ? item.a : '1 3/4';
+      document.getElementById('fracInputB').value = isEdit ? item.b : '2 5/6';
+      document.getElementById('btnDeleteFrac').classList.toggle('hidden', !isEdit);
+      setFracOp(isEdit ? (item.op || 'add') : 'add');
+      showModal('fracModal');
+    }
+
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-wb-tool]');
+      if (!btn) return;
+      const t = btn.dataset.wbTool;
+      if (t === 'longdiv' || t === 'quickdiv' || t === 'multiply' || t === 'quickmult' || t === 'fraction') {
+        e.preventDefault(); e.stopPropagation();
+        if (t === 'multiply') openMultModal('create');
+        else if (t === 'quickmult') openQuickMultModal('create');
+        else if (t === 'fraction') openFracModal('create');
+        else openDivModal('create', t);
+      } else {
+        appState.wb.tool = t;
+        canvas.classList.toggle('tool-eraser', t === 'eraser');
+        canvas.classList.toggle('tool-text', t === 'text' || t === 'math');
+      }
+    }, true);
+
+    // Division modal wiring
+    document.querySelectorAll('.div-end-btn').forEach(b => b.addEventListener('click', () => setDivEnd(b.dataset.divEnd)));
+    document.getElementById('divInputDivisor').addEventListener('input', () => setDivEnd(divModalEnd));
+    document.getElementById('divInputDividend').addEventListener('input', () => setDivEnd(divModalEnd));
+    ['btnCloseDivModal', 'btnCancelDiv'].forEach(id => document.getElementById(id).addEventListener('click', closeAllMathModals));
+    document.getElementById('btnDeleteDiv').addEventListener('click', () => { if (divModalCtx?.mode === 'edit') appState.wb.items = appState.wb.items.filter(x => x.id !== divModalCtx.item.id); renderBoard(); syncRoomState(); closeAllMathModals(); });
+    document.getElementById('btnSaveDiv').addEventListener('click', () => {
+      const divisor = document.getElementById('divInputDivisor').value.trim(), dividend = document.getElementById('divInputDividend').value.trim();
+      if (!divisor || !dividend) return;
+      const calc = computeDivision(divisor, dividend, divModalEnd);
+      if (divModalCtx?.mode === 'edit') Object.assign(divModalCtx.item, { divisor, dividend, endingMode: divModalEnd, stepIndex: Math.max(1, calc.steps.length) });
+      else appState.wb.items.push({ id: `${divModalCtx.kind}-${Date.now()}`, kind: divModalCtx.kind, x: 72, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 60, divisor, dividend, endingMode: divModalEnd, stepIndex: Math.max(1, calc.steps.length), quotientPos: 'top' });
+      renderBoard(); syncRoomState(); closeAllMathModals(); showToast('Placed division card.');
+    });
+
+    // Standard Multiplication modal wiring
+    document.querySelectorAll('.mult-mode-btn').forEach(b => b.addEventListener('click', () => setMultMode(b.dataset.multMode)));
+    document.getElementById('multInputA').addEventListener('input', () => setMultMode(multModalMode));
+    document.getElementById('multInputB').addEventListener('input', () => setMultMode(multModalMode));
+    ['btnCloseMultModal', 'btnCancelMult'].forEach(id => document.getElementById(id).addEventListener('click', closeAllMathModals));
+    document.getElementById('btnDeleteMult').addEventListener('click', () => { if (multModalCtx?.mode === 'edit') appState.wb.items = appState.wb.items.filter(x => x.id !== multModalCtx.item.id); renderBoard(); syncRoomState(); closeAllMathModals(); });
+    document.getElementById('btnSaveMult').addEventListener('click', () => {
+      const a = document.getElementById('multInputA').value.trim(), b = document.getElementById('multInputB').value.trim();
+      if (!a || !b) return;
+      const calc = computeMultiplication(a, b);
+      if (multModalCtx?.mode === 'edit') Object.assign(multModalCtx.item, { multiplicand: a, multiplier: b, displayMode: multModalMode, stepIndex: Math.max(1, calc.partialRows.length + 1) });
+      else appState.wb.items.push({ id: 'mult-' + Date.now(), kind: 'multiply', x: 72, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 80, multiplicand: a, multiplier: b, displayMode: multModalMode, showDecimalShift: true, stepIndex: Math.max(1, calc.partialRows.length + 1) });
+      renderBoard(); syncRoomState(); closeAllMathModals(); showToast('Placed multiplication card.');
+    });
+
+    // Quick Multiplication modal wiring
+    document.getElementById('qmultInputA').addEventListener('input', refreshQuickMultPreview);
+    document.getElementById('qmultInputB').addEventListener('input', refreshQuickMultPreview);
+    ['btnCloseQuickMultModal', 'btnCancelQuickMult'].forEach(id => document.getElementById(id).addEventListener('click', closeAllMathModals));
+    document.getElementById('btnDeleteQuickMult').addEventListener('click', () => { if (qmultModalCtx?.mode === 'edit') appState.wb.items = appState.wb.items.filter(x => x.id !== qmultModalCtx.item.id); renderBoard(); syncRoomState(); closeAllMathModals(); });
+    document.getElementById('btnSaveQuickMult').addEventListener('click', () => {
+      const a = document.getElementById('qmultInputA').value.trim(), b = document.getElementById('qmultInputB').value.trim();
+      if (!a || !b) return;
+      const calc = computeQuickMultiplication(a, b);
+      if (qmultModalCtx?.mode === 'edit') Object.assign(qmultModalCtx.item, { a, b, stepIndex: Math.max(1, calc.steps.length) });
+      else appState.wb.items.push({ id: 'qmult-' + Date.now(), kind: 'quickmult', x: 80, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 90, a, b, stepIndex: Math.max(1, calc.steps.length) });
+      renderBoard(); syncRoomState(); closeAllMathModals(); showToast('Placed Quick × card.');
+    });
+
+    // Fraction modal wiring
+    document.querySelectorAll('.frac-op-btn').forEach(b => b.addEventListener('click', () => setFracOp(b.dataset.fracOp)));
+    document.getElementById('fracInputA').addEventListener('input', () => setFracOp(fracModalOp));
+    document.getElementById('fracInputB').addEventListener('input', () => setFracOp(fracModalOp));
+    ['btnCloseFracModal', 'btnCancelFrac'].forEach(id => document.getElementById(id).addEventListener('click', closeAllMathModals));
+    document.getElementById('btnDeleteFrac').addEventListener('click', () => { if (fracModalCtx?.mode === 'edit') appState.wb.items = appState.wb.items.filter(x => x.id !== fracModalCtx.item.id); renderBoard(); syncRoomState(); closeAllMathModals(); });
+    document.getElementById('btnSaveFrac').addEventListener('click', () => {
+      const a = document.getElementById('fracInputA').value.trim(), b = document.getElementById('fracInputB').value.trim();
+      if (!a) return;
+      const calc = computeFractionSteps(fracModalOp, a, b);
+      if (fracModalCtx?.mode === 'edit') Object.assign(fracModalCtx.item, { op: fracModalOp, a, b, stepIndex: Math.max(1, calc.steps.length) });
+      else appState.wb.items.push({ id: 'frac-' + Date.now(), kind: 'fraction', x: 96, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 90, op: fracModalOp, a, b, stepIndex: 1 });
+      renderBoard(); syncRoomState(); closeAllMathModals(); showToast('Placed step-by-step Fraction card.');
+    });
+
+    // Book Drawer & Snippets
+    document.getElementById('btnToggleBookDrawer').addEventListener('click', () => document.getElementById('wbBookDrawer').classList.toggle('hidden'));
+    document.getElementById('btnCloseBookDrawer').addEventListener('click', () => document.getElementById('wbBookDrawer').classList.add('hidden'));
+    function sendBookSnippet(key) {
+      const txt = (document.getElementById(`viewer${key}`).innerText || '').trim().slice(0, 260) || `Book ${key}`;
+      appState.wb.items.push({ id: 'snip-' + Date.now(), kind: 'text', x: 90, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 70, text: `Book ${key}:\n${txt}` });
+      renderBoard(); syncRoomState(); showToast(`Sent Book ${key} snippet to board.`);
+    }
+    document.querySelectorAll('[data-send-book]').forEach(b => b.addEventListener('click', () => sendBookSnippet(b.dataset.sendBook)));
+    document.getElementById('btnCaptureA').addEventListener('click', () => sendBookSnippet('A'));
+    document.getElementById('btnCaptureB').addEventListener('click', () => sendBookSnippet('B'));
+
+    document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
+      const p = b.dataset.preset, yBase = (document.getElementById('wbCanvasWrap').scrollTop || 0) + 40;
+      if (p === 'div-dec') appState.wb.items.push({ id: 'ld-' + Date.now(), kind: 'longdiv', x: 72, y: yBase, divisor: '0.4', dividend: '58.6', endingMode: 'dec', stepIndex: 99 });
+      if (p === 'div-int') appState.wb.items.push({ id: 'qd-' + Date.now(), kind: 'quickdiv', x: 72, y: yBase, divisor: '4', dividend: '586', endingMode: 'dec', stepIndex: 99, quotientPos: 'top' });
+      if (p === 'mul-dec') appState.wb.items.push({ id: 'mul-' + Date.now(), kind: 'multiply', x: 72, y: yBase, multiplicand: '12.5', multiplier: '0.4', displayMode: 'standard', showDecimalShift: true, stepIndex: 99 });
+      if (p === 'qmul-dec') appState.wb.items.push({ id: 'qmul-' + Date.now(), kind: 'quickmult', x: 72, y: yBase, a: '25', b: '36', stepIndex: 1 });
+      if (p === 'frac-add') appState.wb.items.push({ id: 'frac-' + Date.now(), kind: 'fraction', x: 72, y: yBase, op: 'add', a: '1 3/4', b: '2 5/6', stepIndex: 1 });
+      renderBoard(); syncRoomState(); showToast('Added preset.');
+    }));
+
+    // Board actions
+    document.getElementById('btnAddResponseBox').addEventListener('click', () => { appState.wb.items.push({ id: 'box-' + Date.now(), kind: 'box', x: 90, y: 90, text: 'Student Answer:' }); renderBoard(); syncRoomState(); });
+    document.getElementById('btnUndo').addEventListener('click', () => { if (!appState.wb.undoStack.length) return; appState.wb.redoStack.push(JSON.stringify(appState.wb.strokes)); appState.wb.strokes = JSON.parse(appState.wb.undoStack.pop()); renderBoard(); syncRoomState(); });
+    document.getElementById('btnRedo').addEventListener('click', () => { if (!appState.wb.redoStack.length) return; appState.wb.undoStack.push(JSON.stringify(appState.wb.strokes)); appState.wb.strokes = JSON.parse(appState.wb.redoStack.pop()); renderBoard(); syncRoomState(); });
+    document.getElementById('btnClearBoard').addEventListener('click', () => { Object.keys(autoPlayTimers).forEach(k => clearInterval(autoPlayTimers[k])); appState.wb.undoStack.push(JSON.stringify(appState.wb.strokes)); appState.wb.strokes = []; appState.wb.items = []; renderBoard(); syncRoomState(); showToast('Erased board.'); });
+    document.getElementById('btnExportWbPng').addEventListener('click', () => { const a = document.createElement('a'); a.download = 'dualview-whiteboard.png'; a.href = canvas.toDataURL('image/png'); a.click(); showToast('Exported PNG.'); });
+    document.getElementById('btnSaveBoard').addEventListener('click', async () => { await syncRoomState(); showToast('Saved board state.'); });
+    document.querySelectorAll('.wb-sym-btn').forEach(b => b.addEventListener('click', () => { appState.wb.items.push({ id: 'sym-' + Date.now(), kind: 'text', x: 80, y: 80, text: b.dataset.sym }); renderBoard(); syncRoomState(); }));
+
+    // Layout & Resizers
+    const masterShell = document.getElementById('masterShell'), workspace = document.getElementById('workspace'), wbSection = document.getElementById('wbSection'), wbResizer = document.getElementById('wbResizer'), docResizer = document.getElementById('docResizer');
+    function applyLayout() {
+      workspace.classList.toggle('flex-col', appState.docSplit === 'stack'); workspace.classList.toggle('flex-row', appState.docSplit === 'side');
+      docResizer.className = appState.docSplit === 'stack' ? 'resizer-vertical flex items-center justify-center group' : 'resizer-horizontal flex items-center justify-center group';
+      workspace.classList.toggle('hidden', appState.wbMode === 'full');
+      wbSection.classList.toggle('hidden', appState.wbMode === 'off');
+      wbResizer.classList.toggle('hidden', appState.wbMode === 'off' || appState.wbMode === 'full');
+      masterShell.classList.toggle('flex-col', appState.wbMode === 'below'); masterShell.classList.toggle('flex-row', appState.wbMode !== 'below');
+      wbResizer.className = appState.wbMode === 'below' ? 'resizer-vertical flex items-center justify-center group' : 'resizer-horizontal flex items-center justify-center group';
+
+      const pA = document.getElementById('panelA'), pB = document.getElementById('panelB');
+      const showA = appState.panelState.A.open && !appState.panelState.A.minimized && !(appState.panelState.B.maximized && appState.panelState.B.open);
+      const showB = appState.panelState.B.open && !appState.panelState.B.minimized && !(appState.panelState.A.maximized && appState.panelState.A.open);
+      pA.classList.toggle('hidden', !showA); pB.classList.toggle('hidden', !showB);
+
+      const launcher = document.getElementById('bookLauncher');
+      launcher.classList.toggle('hidden', appState.wbMode === 'full' || showA || showB);
+      launcher.classList.toggle('flex', !(appState.wbMode === 'full' || showA || showB));
+
+      const restoreBar = document.getElementById('restoreBar'), restoreBtns = document.getElementById('restoreButtons');
+      restoreBtns.innerHTML = '';
+      ['A', 'B'].forEach(k => {
+        if (!appState.panelState[k].open || appState.panelState[k].minimized) {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-indigo-300 text-xs font-semibold';
+          b.textContent = `Restore Book ${k}`; b.addEventListener('click', () => { appState.panelState[k].open = true; appState.panelState[k].minimized = false; applyLayout(); }); restoreBtns.appendChild(b);
+        }
+      });
+      restoreBar.classList.toggle('hidden', restoreBtns.children.length === 0);
+      requestAnimationFrame(resizeCanvas);
+    }
+
+    function attachResizer(resizerEl, getAxis, onDelta) {
+      resizerEl.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); const axis = getAxis(); let last = axis === 'y' ? e.clientY : e.clientX;
+        resizerEl.classList.add('resizer-active'); resizerEl.setPointerCapture(e.pointerId);
+        const onMove = (ev) => { const cur = axis === 'y' ? ev.clientY : ev.clientX; onDelta(cur - last, axis); last = cur; requestAnimationFrame(resizeCanvas); };
+        const onUp = () => { resizerEl.classList.remove('resizer-active'); resizerEl.removeEventListener('pointermove', onMove); resizerEl.removeEventListener('pointerup', onUp); };
+        resizerEl.addEventListener('pointermove', onMove); resizerEl.addEventListener('pointerup', onUp);
+      });
+    }
+    attachResizer(docResizer, () => (appState.docSplit === 'stack' ? 'y' : 'x'), (delta, axis) => {
+      const pA = document.getElementById('panelA'), pB = document.getElementById('panelB');
+      const a = axis === 'y' ? pA.offsetHeight : pA.offsetWidth, b = axis === 'y' ? pB.offsetHeight : pB.offsetWidth, tot = Math.max(120, a + b);
+      const nextA = Math.max(80, Math.min(tot - 80, a + delta));
+      pA.style.flex = `0 0 ${nextA}px`; pB.style.flex = `0 0 ${tot - nextA}px`;
+    });
+    attachResizer(wbResizer, () => (appState.wbMode === 'below' ? 'y' : 'x'), (delta, axis) => {
+      const w = axis === 'y' ? workspace.offsetHeight : workspace.offsetWidth, s = axis === 'y' ? wbSection.offsetHeight : wbSection.offsetWidth, tot = Math.max(160, w + s);
+      const nextW = Math.max(100, Math.min(tot - 140, w + delta));
+      workspace.style.flex = `0 0 ${nextW}px`; wbSection.style.flex = `0 0 ${tot - nextW}px`;
+    });
+
+    document.getElementById('btnSideBySide').addEventListener('click', () => { appState.docSplit = 'side'; applyLayout(); });
+    document.getElementById('btnStacked').addEventListener('click', () => { appState.docSplit = 'stack'; applyLayout(); });
+    document.getElementById('btnWbOff').addEventListener('click', () => { appState.wbMode = 'off'; applyLayout(); });
+    document.getElementById('btnWbBeside').addEventListener('click', () => { appState.wbMode = 'beside'; applyLayout(); });
+    document.getElementById('btnWbBelow').addEventListener('click', () => { appState.wbMode = 'below'; applyLayout(); });
+    document.getElementById('btnWbFull').addEventListener('click', () => { appState.wbMode = 'full'; applyLayout(); });
+    document.getElementById('btnWbMin').addEventListener('click', () => { appState.wbMode = 'off'; applyLayout(); });
+    document.getElementById('btnWbMaxToggle').addEventListener('click', () => { appState.wbMode = appState.wbMode === 'full' ? 'beside' : 'full'; applyLayout(); });
+    document.getElementById('btnLaunchBookA').addEventListener('click', () => { appState.panelState.A.open = true; appState.panelState.A.minimized = false; appState.wbMode = 'beside'; applyLayout(); });
+    document.getElementById('btnLaunchBookB').addEventListener('click', () => { appState.panelState.B.open = true; appState.panelState.B.minimized = false; appState.wbMode = 'beside'; applyLayout(); });
+    document.getElementById('btnLaunchWb').addEventListener('click', () => { appState.wbMode = 'full'; applyLayout(); });
+    document.getElementById('btnResetSplit').addEventListener('click', () => {
+      appState.panelState.A.maximized = false; appState.panelState.B.maximized = false;
+      document.getElementById('panelA').style.flex = '1 1 0%'; document.getElementById('panelB').style.flex = '1 1 0%';
+      workspace.style.flex = '1 1 0%'; wbSection.style.flex = '1.35 1 0%'; applyLayout();
+    });
+    document.querySelectorAll('[data-panel-action]').forEach(btn => btn.addEventListener('click', () => {
+      const k = btn.dataset.panel, act = btn.dataset.panelAction;
+      if (act === 'min') appState.panelState[k].minimized = true;
+      if (act === 'max') appState.panelState[k].maximized = !appState.panelState[k].maximized;
+      if (act === 'close') appState.panelState[k].open = false;
+      applyLayout();
+    }));
+
+    // Sync scroll
+    const dzA = document.getElementById('dropZoneA'), dzB = document.getElementById('dropZoneB');
+    let syncingScroll = false;
+    const linkScroll = (src, dst) => src.addEventListener('scroll', () => {
+      if (!appState.syncScroll || syncingScroll) return;
+      syncingScroll = true; dst.scrollTop = (src.scrollTop / Math.max(1, src.scrollHeight - src.clientHeight)) * Math.max(0, dst.scrollHeight - dst.clientHeight);
+      requestAnimationFrame(() => { syncingScroll = false; });
+    });
+    linkScroll(dzA, dzB); linkScroll(dzB, dzA);
+    document.getElementById('btnSyncScroll').addEventListener('click', () => { appState.syncScroll = !appState.syncScroll; document.getElementById('syncDot').className = appState.syncScroll ? 'w-2 h-2 rounded-full bg-indigo-500' : 'w-2 h-2 rounded-full bg-slate-400'; showToast(appState.syncScroll ? 'Sync scroll ON.' : 'Sync scroll OFF.'); });
+
+    // File loaders
+    async function loadFileIntoPanel(file, key) {
+      if (!file) return;
+      const st = appState.panelState[key], viewer = document.getElementById(`viewer${key}`);
+      document.getElementById(`fileName${key}`).textContent = file.name;
+      st.pdfDoc = null; st.page = 1; st.totalPages = 1;
+      const ext = file.name.split('.').pop().toLowerCase();
+      try {
+        if (ext === 'pdf' && window.pdfjsLib) {
+          st.pdfDoc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+          st.totalPages = st.pdfDoc.numPages; await renderPdfPage(key);
+        } else if (ext === 'docx' && window.mammoth) {
+          viewer.innerHTML = (await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() })).value;
+        } else if (['xlsx', 'xls', 'csv'].includes(ext) && window.XLSX) {
+          const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' }), tabsEl = document.getElementById(`sheetTabs${key}`);
+          const renderSheet = (name) => {
+            viewer.innerHTML = XLSX.utils.sheet_to_html(wb.Sheets[name]);
+            tabsEl.classList.remove('hidden');
+            tabsEl.innerHTML = wb.SheetNames.map(n => `<button type="button" data-sheet="${escapeHtml(n)}" class="px-2 py-0.5 rounded text-[11px] font-semibold ${n === name ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-300'}">${escapeHtml(n)}</button>`).join('');
+            tabsEl.querySelectorAll('button').forEach(b => b.addEventListener('click', () => renderSheet(b.dataset.sheet)));
+          };
+          renderSheet(wb.SheetNames[0]);
+        } else if (ext === 'pptx' && window.JSZip) {
+          const zip = await JSZip.loadAsync(await file.arrayBuffer()), slides = Object.keys(zip.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort();
+          let html = '';
+          for (let i = 0; i < slides.length; i++) {
+            const xml = await zip.files[slides[i]].async('string');
+            html += `<div class="p-3 mb-3 rounded-xl border border-slate-200 dark:border-slate-700"><b>Slide ${i + 1}:</b> ${escapeHtml([...xml.matchAll(/<a:t>([^<]+)<\/a:t>/g)].map(m => m[1]).join(' '))}</div>`;
+          }
+          viewer.innerHTML = html || '<p>Empty presentation.</p>';
+        } else if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) {
+          viewer.innerHTML = `<img src="${URL.createObjectURL(file)}" alt="${escapeHtml(file.name)}" class="max-w-full h-auto rounded-xl mx-auto" />`;
+        } else {
+          viewer.innerHTML = `<pre class="whitespace-pre-wrap text-xs font-mono">${escapeHtml(await file.text())}</pre>`;
+        }
+        document.getElementById(`pageInfo${key}`).textContent = `${st.page} / ${st.totalPages}`;
+        document.getElementById(`zoomLabel${key}`).textContent = `${Math.round(st.zoom * 100)}%`;
+      } catch (err) { viewer.innerHTML = `<p class="text-rose-600 text-xs">${escapeHtml(err.message)}</p>`; }
+    }
+    async function renderPdfPage(key) {
+      const st = appState.panelState[key], page = await st.pdfDoc.getPage(st.page), vp = page.getViewport({ scale: st.zoom * 1.2 });
+      const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; c.className = 'max-w-full h-auto mx-auto rounded-lg shadow';
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      const viewer = document.getElementById(`viewer${key}`); viewer.innerHTML = ''; viewer.appendChild(c);
+    }
+    ['A', 'B'].forEach(key => {
+      document.getElementById(`fileInput${key}`).addEventListener('change', e => loadFileIntoPanel(e.target.files[0], key));
+      document.getElementById(`wbDrawerFile${key}`).addEventListener('change', e => loadFileIntoPanel(e.target.files[0], key));
+      const dz = document.getElementById(`dropZone${key}`);
+      dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('ring-2', 'ring-indigo-500'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('ring-2', 'ring-indigo-500'));
+      dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('ring-2', 'ring-indigo-500'); loadFileIntoPanel(e.dataTransfer.files[0], key); });
+      document.getElementById(`prevPage${key}`).addEventListener('click', async () => { const st = appState.panelState[key]; if (st.page > 1) { st.page--; await renderPdfPage(key); document.getElementById(`pageInfo${key}`).textContent = `${st.page} / ${st.totalPages}`; } });
+      document.getElementById(`nextPage${key}`).addEventListener('click', async () => { const st = appState.panelState[key]; if (st.page < st.totalPages) { st.page++; await renderPdfPage(key); document.getElementById(`pageInfo${key}`).textContent = `${st.page} / ${st.totalPages}`; } });
+      document.getElementById(`zoomIn${key}`).addEventListener('click', async () => { const st = appState.panelState[key]; st.zoom = Math.min(2.5, st.zoom + 0.15); if (st.pdfDoc) await renderPdfPage(key); else document.getElementById(`viewer${key}`).style.fontSize = `${st.zoom}rem`; document.getElementById(`zoomLabel${key}`).textContent = `${Math.round(st.zoom * 100)}%`; });
+      document.getElementById(`zoomOut${key}`).addEventListener('click', async () => { const st = appState.panelState[key]; st.zoom = Math.max(0.6, st.zoom - 0.15); if (st.pdfDoc) await renderPdfPage(key); else document.getElementById(`viewer${key}`).style.fontSize = `${st.zoom}rem`; document.getElementById(`zoomLabel${key}`).textContent = `${Math.round(st.zoom * 100)}%`; });
+    });
+
+    // Participants & Supabase
+    function renderParticipants() { document.getElementById('participantsList').innerHTML = appState.participants.map(p => `<li class="flex items-center justify-between px-2 py-1 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><span>${escapeHtml(p.name)}</span><span class="text-[10px] uppercase font-bold text-indigo-600">${escapeHtml(p.role)}</span></li>`).join(''); }
+    document.getElementById('btnToggleParticipants').addEventListener('click', () => { document.getElementById('participantsDrawer').classList.toggle('hidden'); renderParticipants(); });
+    document.getElementById('btnCloseParticipants').addEventListener('click', () => document.getElementById('participantsDrawer').classList.add('hidden'));
+
+    async function syncRoomState() {
+      if (!appState.supabaseClient) return;
+      try { await appState.supabaseClient.from('wb_state').upsert({ room_code: appState.roomCode, payload: { strokes: appState.wb.strokes, items: appState.wb.items }, updated_at: new Date().toISOString() }); } catch {}
+    }
+    document.getElementById('btnRoomModal').addEventListener('click', () => showModal('roomModal'));
+    document.getElementById('btnCloseRoomModal').addEventListener('click', closeAllMathModals);
+    document.getElementById('btnCopySql').addEventListener('click', () => {
+      const ta = document.createElement('textarea'); ta.value = 'create table if not exists wb_state (room_code text primary key, payload jsonb not null default \'{}\'::jsonb, updated_at timestamptz default now());';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); showToast('Copied SQL setup.');
+    });
+    document.getElementById('btnDisconnectRoom').addEventListener('click', () => { appState.supabaseClient = null; document.getElementById('roomBadge').textContent = 'LOCAL'; closeAllMathModals(); showToast('Local mode.'); });
+    document.getElementById('btnConnectRoom').addEventListener('click', async () => {
+      appState.roomCode = document.getElementById('roomCodeInput').value.trim() || 'math-lab-01';
+      appState.displayName = document.getElementById('displayNameInput').value.trim() || 'Teacher';
+      appState.participants = [{ name: `${appState.displayName} (You)`, role: appState.role, online: true }];
+      const url = document.getElementById('supabaseUrlInput').value.trim(), key = document.getElementById('supabaseKeyInput').value.trim();
+      if (url && key && window.supabase) {
+        try {
+          appState.supabaseClient = window.supabase.createClient(url, key);
+          const { data } = await appState.supabaseClient.from('wb_state').select('payload').eq('room_code', appState.roomCode).maybeSingle();
+          if (data?.payload) { if (Array.isArray(data.payload.strokes)) appState.wb.strokes = data.payload.strokes; if (Array.isArray(data.payload.items)) appState.wb.items = data.payload.items; renderBoard(); }
+          await syncRoomState(); document.getElementById('roomBadge').textContent = appState.roomCode; showToast('Connected to Supabase room.');
+        } catch { showToast('Supabase fallback: Local room.'); }
+      } else { document.getElementById('roomBadge').textContent = appState.roomCode; showToast('Room updated locally.'); }
+      closeAllMathModals();
+    });
+
+    document.getElementById('btnThemeToggle').addEventListener('click', () => { document.documentElement.classList.toggle('dark'); renderBoard(); });
+    window.addEventListener('load', () => { applyLayout(); renderParticipants(); setTimeout(resizeCanvas, 60); });
+  </script>
+</body>
+</html>
