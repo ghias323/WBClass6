@@ -3260,45 +3260,234 @@
           showToast('PDF library still loading, try again.');
           return;
         }
-        showToast('Exporting exact whiteboard view to PDF...');
+        showToast('Generating beautifully formatted PDF...');
         try {
           const { jsPDF } = window.jspdf;
-          // Capture full whiteboard (both freehand canvas strokes + all cards at exact x/y)
-          const captured = await captureWhiteboardCanvas(true);
-          if (!captured) return;
-
-          const pxW = Math.max(1, captured.width);
-          const pxH = Math.max(1, captured.height);
-
-          // Convert CSS-equivalent pixels (assuming 2x capture scale) to PDF points (1px @ 96dpi = 0.75pt)
-          const cssW = pxW / 2;
-          const cssH = pxH / 2;
-          const pdfW = Math.max(1, cssW * 0.75);
-          const pdfH = Math.max(1, cssH * 0.75);
-
-          // Use JPEG for large whiteboards to keep file size & memory manageable; fall back to PNG if needed
-          const useJpeg = (pxW * pxH) > 2_500_000;
-          const imgFormat = useJpeg ? 'JPEG' : 'PNG';
-          const imgData = useJpeg
-            ? captured.toDataURL('image/jpeg', 0.92)
-            : captured.toDataURL('image/png');
+          const overlays = document.getElementById('wbOverlays');
+          const cards = overlays ? Array.from(overlays.querySelectorAll('.wb-overlay-item')) : [];
+          const isDark = document.documentElement.classList.contains('dark');
 
           const pdf = new jsPDF({
-            orientation: pdfW >= pdfH ? 'landscape' : 'portrait',
+            orientation: 'portrait',
             unit: 'pt',
-            format: [pdfW, pdfH],
+            format: 'a4',
             compress: true
           });
 
-          // Embed metadata for cleaner exports
-          pdf.setProperties({
-            title: 'DualView Whiteboard Export',
-            creator: 'DualView Studio'
-          });
+          const pageW = pdf.internal.pageSize.getWidth();   // 595.28 pt
+          const pageH = pdf.internal.pageSize.getHeight();  // 841.89 pt
+          const margin = 30;
+          const headerH = 54;
+          const footerH = 30;
+          const contentW = pageW - margin * 2;
+          const contentH = pageH - margin - headerH - footerH;
+          const gap = 14;
 
-          pdf.addImage(imgData, imgFormat, 0, 0, pdfW, pdfH, 'wb-exact', 'MEDIUM');
-          pdf.save('dualview-whiteboard-exact.pdf');
-          showToast('Exported exact whiteboard PDF!');
+          const palette = isDark
+            ? {
+                pageBg: [2, 6, 23],
+                dot: [30, 41, 59],
+                accent: [99, 102, 241],
+                title: [248, 250, 252],
+                muted: [148, 163, 184],
+                line: [51, 65, 85],
+                pillBg: [30, 27, 75],
+                pillText: [199, 210, 254],
+                cardBorder: [51, 65, 85]
+              }
+            : {
+                pageBg: [252, 253, 255],
+                dot: [226, 232, 240],
+                accent: [79, 70, 229],
+                title: [15, 23, 42],
+                muted: [100, 116, 139],
+                line: [203, 213, 225],
+                pillBg: [238, 242, 255],
+                pillText: [67, 56, 202],
+                cardBorder: [226, 232, 240]
+              };
+
+          const drawPageChrome = (pageNum, totalPages, cardCount) => {
+            // Page background
+            pdf.setFillColor(...palette.pageBg);
+            pdf.rect(0, 0, pageW, pageH, 'F');
+
+            // Subtle whiteboard dot grid inside the content area
+            pdf.setFillColor(...palette.dot);
+            const gridStep = 18;
+            for (let gx = margin + 6; gx < pageW - margin; gx += gridStep) {
+              for (let gy = margin + headerH; gy < pageH - footerH - 8; gy += gridStep) {
+                pdf.circle(gx, gy, 0.7, 'F');
+              }
+            }
+
+            // Top accent bar
+            pdf.setFillColor(...palette.accent);
+            pdf.rect(0, 0, pageW, 5, 'F');
+
+            // Brand title
+            pdf.setFont('helvetica', 'bold');
+            pdf.setFontSize(14);
+            pdf.setTextColor(...palette.title);
+            pdf.text('DualView Studio', margin, margin + 12);
+
+            // Subtitle
+            pdf.setFont('helvetica', 'normal');
+            pdf.setFontSize(8.5);
+            pdf.setTextColor(...palette.muted);
+            pdf.text('Whiteboard Step-by-Step Solutions', margin, margin + 24);
+
+            // Summary badge pill on the right
+            const pillLabel = `${cardCount} Solution${cardCount === 1 ? '' : 's'}`;
+            pdf.setFont('helvetica', 'bold');
+            pdf.setFontSize(8);
+            const pillW = pdf.getTextWidth(pillLabel) + 16;
+            pdf.setFillColor(...palette.pillBg);
+            pdf.roundedRect(pageW - margin - pillW, margin + 1, pillW, 16, 8, 8, 'F');
+            pdf.setTextColor(...palette.pillText);
+            pdf.text(pillLabel, pageW - margin - pillW / 2, margin + 11.5, { align: 'center' });
+
+            // Timestamp
+            pdf.setFont('helvetica', 'normal');
+            pdf.setFontSize(7.5);
+            pdf.setTextColor(...palette.muted);
+            pdf.text(new Date().toLocaleString(), pageW - margin, margin + 25, { align: 'right' });
+
+            // Header divider
+            pdf.setDrawColor(...palette.line);
+            pdf.setLineWidth(0.75);
+            pdf.line(margin, margin + 33, pageW - margin, margin + 33);
+
+            // Footer divider & text
+            pdf.line(margin, pageH - footerH + 4, pageW - margin, pageH - footerH + 4);
+            pdf.setFontSize(8);
+            pdf.setTextColor(...palette.muted);
+            pdf.text('Generated by DualView Studio', margin, pageH - 12);
+            pdf.setFont('helvetica', 'bold');
+            pdf.text(`Page ${pageNum} of ${totalPages}`, pageW - margin, pageH - 12, { align: 'right' });
+          };
+
+          if (cards.length > 0 && typeof window.html2canvas === 'function') {
+            // Sort cards top-to-bottom, then left-to-right
+            const sortedCards = cards
+              .map((el) => ({
+                el,
+                x: parseFloat(el.style.left) || el.offsetLeft || 0,
+                y: parseFloat(el.style.top) || el.offsetTop || 0
+              }))
+              .sort((a, b) => (Math.abs(a.y - b.y) > 40 ? a.y - b.y : a.x - b.x));
+
+            const captured = [];
+            for (const entry of sortedCards) {
+              const cardEl = entry.el;
+              const shot = await window.html2canvas(cardEl, {
+                backgroundColor: isDark ? '#0f172a' : '#ffffff',
+                scale: 2,
+                useCORS: true,
+                logging: false,
+                onclone: (_clonedDoc, clonedEl) => {
+                  clonedEl.style.position = 'static';
+                  clonedEl.style.left = 'auto';
+                  clonedEl.style.top = 'auto';
+                  clonedEl.style.margin = '0';
+                  clonedEl.style.transform = 'none';
+                  clonedEl.style.boxShadow = 'none';
+                  clonedEl.style.maxWidth = 'none';
+                  // Expand scrollable areas so no step is clipped
+                  clonedEl.querySelectorAll('.overflow-y-auto, .overflow-x-auto, .overflow-auto').forEach((sc) => {
+                    sc.style.maxHeight = 'none';
+                    sc.style.overflow = 'visible';
+                  });
+                  // Remove pill boxes on carry/borrow badges in PDF so text never shifts outside borders
+                  clonedEl.querySelectorAll('.wb-as-carry, .wb-qd-carry').forEach((badge) => {
+                    badge.style.background = 'transparent';
+                    badge.style.border = 'none';
+                    badge.style.padding = '0';
+                    badge.style.borderRadius = '0';
+                    badge.style.height = 'auto';
+                    badge.style.lineHeight = '1.15';
+                  });
+                }
+              });
+              captured.push({
+                imgData: shot.toDataURL('image/png'),
+                natW: Math.max(1, shot.width / 2),
+                natH: Math.max(1, shot.height / 2)
+              });
+            }
+
+            // Smart row packing: pair narrow cards 2-up, keep wide cards full-width
+            const colW = (contentW - gap) / 2;
+            const rows = [];
+            for (let i = 0; i < captured.length; i++) {
+              const cur = captured[i];
+              const next = captured[i + 1];
+              const curCanPair = cur.natW <= 490;
+              const nextCanPair = next && next.natW <= 490;
+
+              if (curCanPair && nextCanPair) {
+                const s1 = Math.min(1, colW / cur.natW);
+                const s2 = Math.min(1, colW / next.natW);
+                const d1 = { imgData: cur.imgData, w: cur.natW * s1, h: cur.natH * s1, col: 0 };
+                const d2 = { imgData: next.imgData, w: next.natW * s2, h: next.natH * s2, col: 1 };
+                rows.push({ items: [d1, d2], height: Math.max(d1.h, d2.h) });
+                i++; // skip paired card
+              } else {
+                const s = Math.min(1, contentW / cur.natW, (contentH - 12) / cur.natH);
+                const d = { imgData: cur.imgData, w: cur.natW * s, h: cur.natH * s, full: true };
+                rows.push({ items: [d], height: d.h });
+              }
+            }
+
+            // Paginate rows cleanly
+            const pages = [[]];
+            let cursorY = 0;
+            for (const row of rows) {
+              if (cursorY > 0 && cursorY + row.height > contentH) {
+                pages.push([]);
+                cursorY = 0;
+              }
+              pages[pages.length - 1].push({ ...row, yOffset: cursorY });
+              cursorY += row.height + gap;
+            }
+
+            const totalPages = pages.length;
+            pages.forEach((pageRows, pIdx) => {
+              if (pIdx > 0) pdf.addPage();
+              drawPageChrome(pIdx + 1, totalPages, captured.length);
+
+              pageRows.forEach((row) => {
+                row.items.forEach((it) => {
+                  const x = it.full
+                    ? margin + (contentW - it.w) / 2
+                    : margin + (it.col === 0 ? 0 : colW + gap) + (colW - it.w) / 2;
+                  const y = margin + headerH + row.yOffset;
+
+                  // Subtle crisp border around each solution card
+                  pdf.setDrawColor(...palette.cardBorder);
+                  pdf.setLineWidth(0.7);
+                  pdf.roundedRect(x - 1, y - 1, it.w + 2, it.h + 2, 8, 8, 'S');
+
+                  pdf.addImage(it.imgData, 'PNG', x, y, it.w, it.h, undefined, 'FAST');
+                });
+              });
+            });
+          } else {
+            // Fallback when only freehand strokes exist
+            const captured = await captureWhiteboardCanvas(true);
+            if (!captured) return;
+            const imgData = captured.toDataURL('image/png');
+            const wPt = Math.max(1, captured.width / 2);
+            const hPt = Math.max(1, captured.height / 2);
+            const scale = Math.min(contentW / wPt, contentH / hPt);
+            const drawW = wPt * scale;
+            const drawH = hPt * scale;
+            drawPageChrome(1, 1, 0);
+            pdf.addImage(imgData, 'PNG', margin + (contentW - drawW) / 2, margin + headerH, drawW, drawH, undefined, 'FAST');
+          }
+
+          pdf.save('dualview-whiteboard-solutions.pdf');
+          showToast('Exported beautiful whiteboard PDF!');
         } catch (err) {
           console.error(err);
           showToast('PDF export failed.');
