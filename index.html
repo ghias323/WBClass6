@@ -96,11 +96,13 @@
       min-width: 0 !important;
       min-height: 0 !important;
       width: 100% !important;
+      max-width: 100% !important;
       display: flex !important;
       flex-direction: column !important;
       gap: 12px !important;
-      padding: 12px 12px 96px 12px !important;
+      padding: 12px 12px calc(96px + var(--safe-bottom)) 12px !important;
       pointer-events: auto !important;
+      box-sizing: border-box !important;
     }
     #wbOverlays.stack-mode .wb-overlay-item {
       position: relative !important;
@@ -109,6 +111,7 @@
       width: 100% !important;
       min-width: 0 !important;
       max-width: 100% !important;
+      box-sizing: border-box !important;
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
       touch-action: pan-y pan-x;
@@ -417,6 +420,51 @@
       body[data-mobile-tab="B"] #panelA { display: none !important; }
       body[data-mobile-tab="B"] #panelB { display: flex !important; }
 
+      /* Edge-to-edge Full Whiteboard mode on mobile */
+      body[data-wb-full="true"] header { display: none !important; }
+      body[data-wb-full="true"] #masterShell {
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100vw !important;
+        max-width: 100vw !important;
+        height: 100dvh !important;
+      }
+      body[data-wb-full="true"] #workspace { display: none !important; }
+      body[data-wb-full="true"] #wbSection {
+        display: flex !important;
+        position: fixed !important;
+        inset: 0 0 calc(54px + var(--safe-bottom)) 0 !important;
+        width: 100vw !important;
+        height: calc(100dvh - 54px - var(--safe-bottom)) !important;
+        max-width: 100vw !important;
+        max-height: 100dvh !important;
+        border-radius: 0 !important;
+        border: none !important;
+        margin: 0 !important;
+        z-index: 40;
+      }
+      body[data-wb-full="true"].wb-immersive #wbSection {
+        inset: 0 !important;
+        height: 100dvh !important;
+        padding-bottom: var(--safe-bottom);
+        z-index: 55;
+      }
+      body[data-wb-full="true"].wb-immersive #mobileBottomNav {
+        display: none !important;
+      }
+      body[data-wb-full="true"] #wbCanvasWrap {
+        width: 100% !important;
+        height: 100% !important;
+        flex: 1 1 auto !important;
+        max-width: 100% !important;
+      }
+      body[data-wb-full="true"] #wbOverlays {
+        min-width: 0 !important;
+        min-height: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+      }
+
       /* Bottom-sheet drawers on mobile */
       #wbBookDrawer, #participantsDrawer {
         position: fixed !important;
@@ -653,6 +701,7 @@
           <!-- Right: History, Save/Export & Window Controls -->
           <div class="flex items-center gap-1.5 flex-shrink-0">
             <button id="btnToggleBookDrawer" type="button" class="wb-mob-touch px-2.5 py-1 rounded-lg text-xs font-semibold border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 cursor-pointer">📖 Book Lab</button>
+            <button id="btnMobFullWb" type="button" class="md:hidden wb-mob-touch px-2.5 py-1 rounded-lg text-xs font-semibold border border-purple-300 dark:border-purple-700 bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 cursor-pointer" title="Toggle Edge-to-Edge Full Whiteboard">⛶ Full WB</button>
             <div class="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-slate-200/70 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700">
               <button id="btnUndo" type="button" class="wb-mob-touch px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 cursor-pointer">Undo</button>
               <button id="btnRedo" type="button" class="wb-mob-touch px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 cursor-pointer">Redo</button>
@@ -745,7 +794,7 @@
 
         <div id="wbCanvasWrap" class="relative flex-1 bg-white dark:bg-slate-950 overflow-auto">
           <canvas id="wbCanvas" class="w-full h-full block"></canvas>
-          <div id="wbOverlays" class="absolute inset-0 overflow-visible min-w-[1060px] min-h-[2240px]" style="pointer-events: none;"></div>
+          <div id="wbOverlays" class="absolute inset-0 overflow-visible md:min-w-[1060px] md:min-h-[2240px]" style="pointer-events: none;"></div>
 
           <!-- Desktop Vertical Side Math Symbols Dock -->
           <div id="wbSymbolDock" class="wb-symbol-dock" title="Math Symbols">
@@ -1288,6 +1337,15 @@
       const btn = document.getElementById('btnToggleCardLayout');
       if (!ov) return;
       ov.classList.toggle('stack-mode', appState.stackCardsMode);
+      if (appState.stackCardsMode || isMobileViewport()) {
+        ov.style.minWidth = '0px';
+        ov.style.minHeight = '0px';
+        ov.style.width = '100%';
+      } else {
+        ov.style.minWidth = '';
+        ov.style.minHeight = '';
+        ov.style.width = '';
+      }
       if (btn) {
         btn.textContent = appState.stackCardsMode ? 'Stack View' : 'Free Drag';
         btn.classList.toggle('bg-indigo-600', appState.stackCardsMode);
@@ -2686,9 +2744,18 @@
     function resizeCanvas() {
       const wrap = document.getElementById('wbCanvasWrap');
       if (!wbCanvas || !wrap) return;
-      const w = Math.max(wrap.clientWidth, appState.stackCardsMode ? wrap.clientWidth : 1060);
-      const h = Math.max(wrap.scrollHeight, wrap.clientHeight, appState.stackCardsMode ? 1200 : 2240);
-      wbCanvas.width = w; wbCanvas.height = h;
+      const rect = wrap.getBoundingClientRect();
+      const mobile = isMobileViewport();
+      const isFullWb = appState.wbMode === 'full';
+      const w = mobile
+        ? Math.max(Math.floor(rect.width || wrap.clientWidth || window.innerWidth), 1)
+        : Math.max(wrap.clientWidth, appState.stackCardsMode ? wrap.clientWidth : 1060);
+      const h = mobile
+        ? Math.max(wrap.scrollHeight, Math.floor(rect.height || wrap.clientHeight || window.innerHeight), isFullWb ? window.innerHeight : 640)
+        : Math.max(wrap.scrollHeight, wrap.clientHeight, appState.stackCardsMode ? 1200 : 2240);
+      wbCanvas.width = w;
+      wbCanvas.height = h;
+      wbCanvas.style.width = mobile ? `${Math.max(Math.floor(rect.width || window.innerWidth), 1)}px` : '100%';
       redrawCanvas();
     }
 
@@ -3182,31 +3249,31 @@
       const ws = document.getElementById('workspace'), wbSec = document.getElementById('wbSection'), wbRes = document.getElementById('wbResizer');
       const docRes = document.getElementById('docResizer'), shell = document.getElementById('masterShell'), launcher = document.getElementById('bookLauncher');
       const pA = document.getElementById('panelA'), pB = document.getElementById('panelB');
-      if (isMobileViewport()) return; // CSS handles mobile tab view cleanly
+      const isFullWb = appState.wbMode === 'full';
+      document.body.dataset.wbFull = String(isFullWb);
+      if (!isFullWb) document.body.classList.remove('wb-immersive');
 
-      ws.style.flexDirection = appState.docSplit === 'stack' ? 'column' : 'row';
-      docRes.className = appState.docSplit === 'stack' ? 'resizer-vertical flex items-center justify-center group' : 'resizer-horizontal flex items-center justify-center group';
-
-      const showDocs = appState.wbMode !== 'full' && (appState.panelState.A.open && !appState.panelState.A.minimized || appState.panelState.B.open && !appState.panelState.B.minimized);
-      ws.classList.toggle('hidden', !showDocs);
-      pA.classList.toggle('hidden', !appState.panelState.A.open || appState.panelState.A.minimized || appState.panelState.B.maximized);
-      pB.classList.toggle('hidden', !appState.panelState.B.open || appState.panelState.B.minimized || appState.panelState.A.maximized);
-      docRes.classList.toggle('hidden', pA.classList.contains('hidden') || pB.classList.contains('hidden'));
-
-      wbSec.classList.toggle('hidden', appState.wbMode === 'off' || appState.wbMode === 'min');
-      wbRes.classList.toggle('hidden', appState.wbMode === 'off' || appState.wbMode === 'min' || appState.wbMode === 'full' || !showDocs);
-      shell.style.flexDirection = appState.wbMode === 'below' ? 'column' : 'row';
-      wbRes.className = appState.wbMode === 'below' ? 'resizer-vertical flex items-center justify-center group' : 'resizer-horizontal flex items-center justify-center group';
-      launcher.classList.toggle('hidden', showDocs || !wbSec.classList.contains('hidden'));
-      launcher.classList.toggle('flex', !showDocs && wbSec.classList.contains('hidden'));
-
-      const restoreBar = document.getElementById('restoreBar'), restoreBtns = document.getElementById('restoreButtons');
-      restoreBtns.innerHTML = '';
-      let hasRestore = false;
-      ['A', 'B'].forEach(s => {
-        if (!appState.panelState[s].open || appState.panelState[s].minimized) {
-          hasRestore = true;
-          restoreBtns.appendChild(mkCtrlBtn(`Restore Book ${s}`, 'px-2 py-0.5 rounded bg-white border text-xs font-semibold', () => { appState.panelState[s].open = true; appState.panelState[s].minimized = false; applyLayout(); }));
+      if (isMobileViewport()) {
+        if (isFullWb) {
+          document.body.setAttribute('data-mobile-tab', 'wb');
+          document.querySelectorAll('#mobileBottomNav .mob-nav-btn').forEach(b => {
+            b.classList.toggle('is-active', b.dataset.mobTab === 'wb');
+          });
+          wbSec.style.flex = '1 1 100%';
+          wbSec.style.width = '100%';
+          wbSec.style.height = '100%';
+        }
+        const mobFullBtn = document.getElementById('btnMobFullWb');
+        if (mobFullBtn) {
+          mobFullBtn.textContent = document.body.classList.contains('wb-immersive') ? 'Exit Full' : (isFullWb ? 'Immersive' : '⛶ Full WB');
+          mobFullBtn.classList.toggle('bg-purple-600', isFullWb);
+          mobFullBtn.classList.toggle('text-white', isFullWb);
+        }
+        applyCardLayoutMode();
+        setTimeout(resizeCanvas, 40);
+        return;
+      }
+      document.body.classList.remove('wb-immersive');
         }
       });
       if (appState.wbMode === 'min') {
@@ -3295,6 +3362,17 @@
     safeOn('btnWbFull', 'click', () => { appState.wbMode = 'full'; applyLayout(); });
     safeOn('btnWbMin', 'click', () => { appState.wbMode = 'min'; applyLayout(); });
     safeOn('btnWbMaxToggle', 'click', () => { appState.wbMode = appState.wbMode === 'full' ? 'beside' : 'full'; applyLayout(); });
+    safeOn('btnMobFullWb', 'click', () => {
+      if (appState.wbMode !== 'full') {
+        appState.wbMode = 'full';
+      } else if (!document.body.classList.contains('wb-immersive')) {
+        document.body.classList.add('wb-immersive');
+      } else {
+        document.body.classList.remove('wb-immersive');
+        appState.wbMode = 'beside';
+      }
+      applyLayout();
+    });
     safeOn('btnResetSplit', 'click', () => {
       document.getElementById('panelA').style.flex = '1 1 0%'; document.getElementById('panelB').style.flex = '1 1 0%';
       document.getElementById('workspace').style.flex = '1 1 0%'; document.getElementById('wbSection').style.flex = '1.35 1 0%';
@@ -3488,10 +3566,13 @@
       resizeCanvas();
       applyLayout();
     });
+    window.addEventListener('orientationchange', () => {
+      setTimeout(() => {
+        applyLayout();
+        resizeCanvas();
+      }, 120);
+    });
     renderParticipants();
     renderBoard();
     applyLayout();
     setTimeout(resizeCanvas, 80);
-  </script>
-</body>
-</html>
