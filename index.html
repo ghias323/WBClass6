@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DualView Studio — Dual Document Viewer &amp; Decimal Math Whiteboard</title>
+  <title>DualView Studio — Dual Document Viewer &amp; Step-by-Step Math Whiteboard</title>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -38,15 +38,18 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <style>
+    /* Global Scrollbar Styles */
     ::-webkit-scrollbar { width: 8px; height: 8px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.65); }
 
+    /* Split Pane Resizers */
     .resizer-horizontal { width: 8px; cursor: col-resize; flex-shrink: 0; }
     .resizer-vertical { height: 8px; cursor: row-resize; flex-shrink: 0; }
     .resizer-active { background-color: rgba(99, 102, 241, 0.35) !important; }
 
+    /* Document Viewer Content */
     .docx-content { font-family: 'Inter', system-ui, sans-serif; line-height: 1.65; color: #1e293b; }
     .dark .docx-content { color: #e2e8f0; }
     .docx-content h1 { font-size: 1.5rem; font-weight: 700; margin: 0.9rem 0 0.45rem; }
@@ -56,13 +59,13 @@
     .docx-content th, .docx-content td { border: 1px solid #cbd5e1; padding: 0.4rem 0.6rem; text-align: left; }
     .dark .docx-content th, .dark .docx-content td { border-color: #334155; }
 
+    /* Whiteboard Canvas */
     #wbCanvas { touch-action: none; cursor: crosshair; display: block; }
     #wbCanvas.tool-text { cursor: text; }
     #wbCanvas.tool-eraser { cursor: cell; }
-
-    /* Overlay container never blocks clicks on canvas/toolbar */
     #wbOverlays { pointer-events: none; }
 
+    /* Draggable Overlay Card Base */
     .wb-overlay-item {
       position: absolute;
       pointer-events: auto;
@@ -209,6 +212,78 @@
     }
     .dark .wb-lcd-card { background: #0f172a; border-color: #4f46e5; color: #f1f5f9; }
 
+    /* Addition & Subtraction Step-by-Step Cards */
+    .wb-addsub-card {
+      width: max-content; min-width: 390px; max-width: 680px;
+      padding: 12px 14px 16px 14px; border-radius: 16px;
+      background: #ffffff; color: #0f172a;
+    }
+    .dark .wb-addsub-card { background: #0f172a; color: #f1f5f9; }
+    .wb-add-card {
+      border: 1.5px solid #10b981;
+      box-shadow: 0 12px 28px -8px rgba(16, 185, 129, 0.18);
+    }
+    .dark .wb-add-card { border-color: #059669; }
+    .wb-sub-card {
+      border: 1.5px solid #f43f5e;
+      box-shadow: 0 12px 28px -8px rgba(244, 63, 94, 0.18);
+    }
+    .dark .wb-sub-card { border-color: #e11d48; }
+    .wb-as-grid {
+      display: inline-grid; align-items: end;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 22px; line-height: 1.38; font-weight: 600;
+    }
+    .wb-as-carry {
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 800; line-height: 1;
+      padding: 2px 5px; border-radius: 999px; margin-bottom: 2px;
+      white-space: nowrap;
+    }
+    .wb-as-carry-add {
+      background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7;
+    }
+    .dark .wb-as-carry-add {
+      background: #064e3b; color: #a7f3d0; border-color: #059669;
+    }
+    .wb-as-carry-sub {
+      background: #ffe4e6; color: #9f1239; border: 1px solid #fda4af;
+    }
+    .dark .wb-as-carry-sub {
+      background: #4c0519; color: #fecdd3; border-color: #e11d48;
+    }
+    .wb-as-ghost { color: #0284c7; opacity: 0.6; }
+    .wb-as-bar-row { border-bottom: 2px solid #0f172a; padding-bottom: 2px; margin-bottom: 2px; }
+    .dark .wb-as-bar-row { border-bottom-color: #f1f5f9; }
+    .wb-as-result-row { border-bottom: 3px double #0f172a; padding-bottom: 2px; }
+    .dark .wb-as-result-row { border-bottom-color: #f1f5f9; }
+
+    /* Decimals × / ÷ 10, 100, 1000 Card */
+    .wb-dec10-card {
+      width: 470px; max-width: 700px;
+      padding: 12px 14px 16px 14px; border-radius: 16px;
+      background: #ffffff; border: 1.5px solid #f59e0b;
+      box-shadow: 0 12px 28px -8px rgba(245, 158, 11, 0.2); color: #0f172a;
+    }
+    .dark .wb-dec10-card { background: #0f172a; border-color: #d97706; color: #f1f5f9; }
+    .wb-dec10-digit {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 1.55ch; height: 28px; padding: 0 3px; border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 17px; font-weight: 700;
+      border: 1px solid #e2e8f0; background: #f8fafc;
+    }
+    .dark .wb-dec10-digit { border-color: #334155; background: #1e293b; }
+    .wb-dec10-digit.is-zero { color: #0284c7; background: #e0f2fe; border-color: #7dd3fc; }
+    .dark .wb-dec10-digit.is-zero { color: #7dd3fc; background: rgba(2,132,199,0.22); border-color: #0284c7; }
+    .wb-dec10-dot {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 14px; height: 28px; font-size: 20px; font-weight: 900;
+      color: #d97706; background: #fef3c7; border-radius: 6px; border: 1.5px solid #f59e0b;
+    }
+    .dark .wb-dec10-dot { color: #fcd34d; background: rgba(217,119,6,0.25); border-color: #f59e0b; }
+
+    /* Shared Badges & Pills */
     .wb-dec-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
     .wb-pill-q { background: #eef2ff; color: #4338ca; border: 1px solid #c7d2fe; }
     .wb-pill-r { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
@@ -216,6 +291,53 @@
     .wb-pill-l { background: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe; }
     .wb-pill-g { background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
     .wb-pill-p { background: #ccfbf1; color: #115e59; border: 1px solid #5eead4; }
+
+    /* Resizable Whiteboard Note, Symbol, Math & Response Card */
+    .wb-note-card {
+      resize: both;
+      overflow: auto;
+      min-width: 120px;
+      min-height: 70px;
+      max-width: 720px;
+      max-height: 520px;
+      display: flex;
+      flex-direction: column;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.16);
+      padding: 6px 8px;
+      box-sizing: border-box;
+    }
+    .dark .wb-note-card {
+      border-color: #334155;
+      background: rgba(15, 23, 42, 0.95);
+      color: #f1f5f9;
+    }
+    .wb-note-card.is-active {
+      border-color: #6366f1;
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.28), 0 10px 24px -6px rgba(15, 23, 42, 0.2);
+    }
+    .wb-note-body {
+      flex: 1 1 auto;
+      overflow: auto;
+      outline: none;
+      white-space: pre-wrap;
+      line-height: 1.35;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .wb-note-body.is-symbol {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-weight: 700;
+    }
+    .wb-note-card::-webkit-resizer {
+      background: linear-gradient(135deg, transparent 50%, rgba(100, 116, 139, 0.55) 50%);
+      border-bottom-right-radius: 10px;
+    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased h-screen flex flex-col overflow-hidden transition-colors duration-200">
@@ -235,7 +357,7 @@
             <span id="roleBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">Teacher</span>
             <span id="roomBadge" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">LOCAL</span>
           </div>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Dual Docs + Whiteboard + Division, Multiplication, Fractions, LCM/GCD &amp; Percentage Lab</p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Dual Docs + Whiteboard + Add, Subtract, Division, Multiplication, Fractions, LCM/GCD, Percent &amp; LCD Lab</p>
         </div>
       </div>
 
@@ -308,7 +430,7 @@
         <div id="dropZoneA" class="relative flex-1 overflow-auto p-4 docx-content">
           <div id="viewerA" class="max-w-3xl mx-auto space-y-3 text-sm">
             <h2>DualView Studio — Book A</h2>
-            <p>Open any PDF, DOCX, XLSX/CSV, PPTX, TXT/MD, or Image. Click <strong>→ WB</strong> to send a snapshot into the Whiteboard.</p>
+            <p>Open any PDF, DOCX, XLSX/CSV, PPTX, TXT/MD, or Image. Drag and drop files directly onto this panel, or click <strong>→ WB</strong> to send a snippet into the Whiteboard.</p>
           </div>
         </div>
         <div class="flex-none bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-3 py-1.5 flex items-center justify-between text-xs">
@@ -349,7 +471,7 @@
         <div id="dropZoneB" class="relative flex-1 overflow-auto p-4 docx-content">
           <div id="viewerB" class="max-w-3xl mx-auto space-y-3 text-sm">
             <h2>Practice Sheet</h2>
-            <p>Try <strong>58.6 ÷ 0.4</strong>, <strong>12.5 × 0.4</strong>, <strong>25 × 36</strong>, <strong>1 3/4 + 2 5/6</strong>, <strong>LCM / GCD of 12, 18</strong>, and <strong>25% of 240</strong>.</p>
+            <p>Try <strong>248.7 + 36.45</strong>, <strong>502.3 − 168.75</strong>, <strong>58.6 ÷ 0.4</strong>, <strong>12.5 × 0.4</strong>, <strong>25 × 36</strong>, <strong>1 3/4 + 2 5/6</strong>, <strong>LCM / GCD of 12, 18</strong>, and <strong>25% of 240</strong>.</p>
           </div>
         </div>
         <div class="flex-none bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-3 py-1.5 flex items-center justify-between text-xs">
@@ -373,38 +495,88 @@
 
     <!-- COLLABORATIVE WHITEBOARD -->
     <section id="wbSection" class="flex flex-col min-w-0 min-h-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden" style="flex: 1.35 1 0%;">
-      <div class="flex-none bg-slate-50/95 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-20 relative">
-        <div class="flex items-center gap-2">
-          <span class="px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wide bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">Whiteboard</span>
-          <span id="wbStatusBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Can Write
-          </span>
+      <div class="flex-none bg-slate-50/95 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 z-20 relative">
+        <!-- ROW 1: Status & Primary Actions -->
+        <div class="px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800/80">
+          <!-- Left: Title & Status -->
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wide bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">Whiteboard</span>
+            <span id="wbStatusBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Can Write
+            </span>
+          </div>
+
+          <!-- Center: Draw & Text Group -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-slate-200/70 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700" title="Drawing & annotation tools">
+              <button type="button" data-wb-tool="pen" class="wb-tool-btn px-2 py-1 rounded-lg text-xs font-semibold bg-slate-900 text-white dark:bg-slate-700 cursor-pointer">Pen</button>
+              <button type="button" data-wb-tool="eraser" class="wb-tool-btn px-2 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 cursor-pointer">Eraser</button>
+              <button type="button" data-wb-tool="text" class="wb-tool-btn px-2 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 cursor-pointer">Text</button>
+              <button type="button" data-wb-tool="math" class="wb-tool-btn px-2 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 cursor-pointer">f(x) Math</button>
+              <button id="btnAddResponseBox" type="button" class="px-2 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 cursor-pointer">+ Box</button>
+            </div>
+            <div class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm" title="Resize selected text or active note box">
+              <button id="btnTextSizeDown" type="button" class="px-1.5 py-0.5 rounded-lg text-[11px] font-bold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer" title="Decrease text size">A−</button>
+              <span id="wbTextSizeBadge" class="px-1 text-[10px] font-mono font-semibold text-slate-600 dark:text-slate-300 min-w-[30px] text-center">14px</span>
+              <button id="btnTextSizeUp" type="button" class="px-1.5 py-0.5 rounded-lg text-[11px] font-bold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer" title="Increase text size">A+</button>
+            </div>
+          </div>
+
+          <!-- Right: History, Save/Export & Window Controls -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btnToggleBookDrawer" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 cursor-pointer">📖 Book Lab</button>
+            <div class="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-slate-200/70 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700">
+              <button id="btnUndo" type="button" class="px-2 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer" title="Undo">Undo</button>
+              <button id="btnRedo" type="button" class="px-2 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer" title="Redo">Redo</button>
+            </div>
+            <div class="inline-flex items-center gap-1">
+              <button id="btnSaveBoard" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm cursor-pointer">Save</button>
+              <button id="btnExportWbPng" type="button" class="px-2 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 cursor-pointer">PNG</button>
+              <button id="btnClearBoard" type="button" class="px-2 py-1 rounded-lg text-xs font-semibold bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 cursor-pointer">Erase All</button>
+            </div>
+            <div class="inline-flex items-center gap-0.5 pl-1.5 ml-0.5 border-l border-slate-200 dark:border-slate-700">
+              <button id="btnToggleParticipants" type="button" class="px-2 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 cursor-pointer">Users</button>
+              <button id="btnWbMin" type="button" class="w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 cursor-pointer" title="Minimize">−</button>
+              <button id="btnWbMaxToggle" type="button" class="w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 cursor-pointer" title="Maximize">⤢</button>
+            </div>
+          </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-1">
-          <button type="button" data-wb-tool="pen" class="wb-tool-btn px-2 py-1 rounded-lg text-xs font-semibold bg-slate-900 text-white dark:bg-slate-700 cursor-pointer">Pen</button>
-          <button type="button" data-wb-tool="eraser" class="wb-tool-btn px-2 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 cursor-pointer">Eraser</button>
-          <button type="button" data-wb-tool="text" class="wb-tool-btn px-2 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 cursor-pointer">Text</button>
-          <button type="button" data-wb-tool="math" class="wb-tool-btn px-2 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 cursor-pointer">f(x) Math</button>
-          <button id="btnAddResponseBox" type="button" class="px-2 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 cursor-pointer">+ Box</button>
-          <button id="btnTabLongDiv" type="button" data-wb-tool="longdiv" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">⟌ Long Div</button>
-          <button id="btnTabQuickDiv" type="button" data-wb-tool="quickdiv" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white cursor-pointer">⚡ Quick Div</button>
-          <button id="btnTabMultiply" type="button" data-wb-tool="multiply" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white cursor-pointer">✕ Multiply</button>
-          <button id="btnTabQuickMult" type="button" data-wb-tool="quickmult" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white cursor-pointer">⚡ Quick ×</button>
-          <button id="btnTabFraction" type="button" data-wb-tool="fraction" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-pink-600 hover:bg-pink-700 text-white cursor-pointer">½ Fractions</button>
-          <button id="btnTabLcm" type="button" data-wb-tool="lcm" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white cursor-pointer">LCM</button>
-          <button id="btnTabGcd" type="button" data-wb-tool="gcd" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">GCD</button>
-          <button id="btnTabPercent" type="button" data-wb-tool="percent" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white cursor-pointer">% Percent</button>
-          <button id="btnTabLcd" type="button" data-wb-tool="lcd" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-500 hover:bg-indigo-600 text-white cursor-pointer">LCD</button>
-          <button id="btnToggleBookDrawer" type="button" class="px-2 py-1 rounded-lg text-xs font-semibold border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 cursor-pointer">📖 Book Lab</button>
-          <button id="btnUndo" type="button" class="px-2 py-1 rounded-lg text-xs border border-slate-200 dark:border-slate-700 cursor-pointer" title="Undo">Undo</button>
-          <button id="btnRedo" type="button" class="px-2 py-1 rounded-lg text-xs border border-slate-200 dark:border-slate-700 cursor-pointer" title="Redo">Redo</button>
-          <button id="btnSaveBoard" type="button" class="px-2 py-1 rounded-lg text-xs font-semibold bg-emerald-600 text-white cursor-pointer">Save</button>
-          <button id="btnExportWbPng" type="button" class="px-2 py-1 rounded-lg text-xs border border-slate-200 dark:border-slate-700 cursor-pointer">PNG</button>
-          <button id="btnClearBoard" type="button" class="px-2 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200 cursor-pointer">Erase All</button>
-          <button id="btnToggleParticipants" type="button" class="px-2 py-1 rounded-lg text-xs border border-slate-200 dark:border-slate-700 cursor-pointer">Users</button>
-          <button id="btnWbMin" type="button" class="px-2 py-1 rounded-lg text-xs border border-slate-200 dark:border-slate-700 cursor-pointer" title="Minimize">−</button>
-          <button id="btnWbMaxToggle" type="button" class="px-2 py-1 rounded-lg text-xs border border-slate-200 dark:border-slate-700 cursor-pointer" title="Maximize">⤢</button>
+        <!-- ROW 2: Categorized Math Solver Ribbon -->
+        <div class="px-3 py-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 bg-white/75 dark:bg-slate-900/60">
+          <!-- Arithmetic -->
+          <div class="inline-flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-0.5 hidden sm:inline">Basic</span>
+            <button id="btnTabAdd" type="button" data-wb-tool="add" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm cursor-pointer">＋ Add</button>
+            <button id="btnTabSub" type="button" data-wb-tool="sub" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm cursor-pointer">− Subtract</button>
+          </div>
+          <!-- Division -->
+          <div class="inline-flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-0.5 hidden sm:inline">Div</span>
+            <button id="btnTabLongDiv" type="button" data-wb-tool="longdiv" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm cursor-pointer">⟌ Long Div</button>
+            <button id="btnTabQuickDiv" type="button" data-wb-tool="quickdiv" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white shadow-sm cursor-pointer">⚡ Quick Div</button>
+          </div>
+          <!-- Multiplication -->
+          <div class="inline-flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-0.5 hidden sm:inline">Mult</span>
+            <button id="btnTabMultiply" type="button" data-wb-tool="multiply" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white shadow-sm cursor-pointer">✕ Multiply</button>
+            <button id="btnTabQuickMult" type="button" data-wb-tool="quickmult" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white shadow-sm cursor-pointer">⚡ Quick ×</button>
+          </div>
+          <!-- Fractions & Factors -->
+          <div class="inline-flex flex-wrap items-center gap-1">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-0.5 hidden sm:inline">Number</span>
+            <button id="btnTabFraction" type="button" data-wb-tool="fraction" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-pink-600 hover:bg-pink-700 text-white shadow-sm cursor-pointer">½ Fractions</button>
+            <button id="btnTabLcm" type="button" data-wb-tool="lcm" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white shadow-sm cursor-pointer">LCM</button>
+            <button id="btnTabGcd" type="button" data-wb-tool="gcd" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm cursor-pointer">GCD</button>
+            <button id="btnTabLcd" type="button" data-wb-tool="lcd" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-500 hover:bg-indigo-600 text-white shadow-sm cursor-pointer">LCD</button>
+            <button id="btnTabPercent" type="button" data-wb-tool="percent" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white shadow-sm cursor-pointer">% Percent</button>
+          </div>
+          <!-- Powers of 10 -->
+          <div class="inline-flex items-center gap-1 pl-2.5 border-l border-slate-200 dark:border-slate-800">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-0.5 hidden sm:inline">×10ⁿ</span>
+            <button id="btnTabDecMul10" type="button" data-wb-tool="decmul10" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-orange-500 hover:bg-orange-600 text-white shadow-sm cursor-pointer" title="Multiply decimals by 10, 100, or 1000">× 10/100/1000</button>
+            <button id="btnTabDecDiv10" type="button" data-wb-tool="decdiv10" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-fuchsia-600 hover:bg-fuchsia-700 text-white shadow-sm cursor-pointer" title="Divide decimals by 10, 100, or 1000">÷ 10/100/1000</button>
+          </div>
         </div>
       </div>
 
@@ -425,6 +597,8 @@
           <button id="btnCaptureB" type="button" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold cursor-pointer">Send Book B Snippet → Board</button>
           <div class="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] space-y-1">
             <div class="font-bold">Quick Presets</div>
+            <button type="button" data-preset="add-dec" class="w-full text-left px-2 py-1 rounded hover:bg-emerald-50 dark:hover:bg-emerald-950 cursor-pointer">248.7 + 36.45 (Add)</button>
+            <button type="button" data-preset="sub-dec" class="w-full text-left px-2 py-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950 cursor-pointer">502.3 − 168.75 (Subtract)</button>
             <button type="button" data-preset="div-dec" class="w-full text-left px-2 py-1 rounded hover:bg-indigo-50 dark:hover:bg-indigo-950 cursor-pointer">58.6 ÷ 0.4 (Long Div)</button>
             <button type="button" data-preset="div-int" class="w-full text-left px-2 py-1 rounded hover:bg-amber-50 dark:hover:bg-amber-950 cursor-pointer">586 ÷ 4 (Quick Div)</button>
             <button type="button" data-preset="mul-dec" class="w-full text-left px-2 py-1 rounded hover:bg-violet-50 dark:hover:bg-violet-950 cursor-pointer">12.5 × 0.4 (Multiply)</button>
@@ -435,17 +609,21 @@
             <button type="button" data-preset="pct-what" class="w-full text-left px-2 py-1 rounded hover:bg-cyan-50 dark:hover:bg-cyan-950 cursor-pointer">60 is what % of 150?</button>
             <button type="button" data-preset="lcd-int" class="w-full text-left px-2 py-1 rounded hover:bg-indigo-50 dark:hover:bg-indigo-950 cursor-pointer">LCD of 12, 18 (Divisor)</button>
             <button type="button" data-preset="lcd-frac" class="w-full text-left px-2 py-1 rounded hover:bg-indigo-50 dark:hover:bg-indigo-950 cursor-pointer">LCD of 3/4, 5/6 (Denom)</button>
+            <button type="button" data-preset="decmul-100" class="w-full text-left px-2 py-1 rounded hover:bg-orange-50 dark:hover:bg-orange-950 cursor-pointer">3.45 × 100 (Dec × 10ⁿ)</button>
+            <button type="button" data-preset="decdiv-1000" class="w-full text-left px-2 py-1 rounded hover:bg-fuchsia-50 dark:hover:bg-fuchsia-950 cursor-pointer">45.6 ÷ 1000 (Dec ÷ 10ⁿ)</button>
           </div>
         </aside>
 
         <div id="wbCanvasWrap" class="relative flex-1 bg-white dark:bg-slate-950 overflow-auto">
           <canvas id="wbCanvas" class="w-full h-full block"></canvas>
-          <div id="wbOverlays" class="absolute inset-0 overflow-visible min-w-[1060px] min-h-[1920px]" style="pointer-events: none;"></div>
+          <div id="wbOverlays" class="absolute inset-0 overflow-visible min-w-[1060px] min-h-[2240px]" style="pointer-events: none;"></div>
 
           <div id="wbSymbolDock" class="wb-symbol-dock" title="Math Symbols">
             <button type="button" class="wb-sym-btn" data-sym="÷">÷</button>
             <button type="button" class="wb-sym-btn" data-sym="×">×</button>
             <button type="button" class="wb-sym-btn" data-sym="⟌">⟌</button>
+            <button type="button" class="wb-sym-btn" data-sym="+">+</button>
+            <button type="button" class="wb-sym-btn" data-sym="−">−</button>
             <button type="button" class="wb-sym-btn" data-sym="=">=</button>
             <button type="button" class="wb-sym-btn" data-sym="≠">≠</button>
             <button type="button" class="wb-sym-btn" data-sym="≈">≈</button>
@@ -502,6 +680,41 @@
         <div class="flex gap-2 ml-auto">
           <button id="btnCancelDiv" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 cursor-pointer">Cancel</button>
           <button id="btnSaveDiv" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">Place on Board</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADDITION & SUBTRACTION MODAL -->
+  <div id="addSubModal" style="display:none" class="hidden fixed inset-0 z-[200] bg-slate-900/55 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 id="addSubModalTitle" class="text-sm font-bold">Step-by-Step Addition (+)</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Aligns decimals, shows carries/borrows &amp; explains every column</p>
+        </div>
+        <button id="btnCloseAddSubModal" type="button" class="text-slate-400 hover:text-slate-600 text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+        <button type="button" data-as-mode="add" class="as-mode-btn px-2.5 py-1 rounded-lg font-semibold bg-emerald-600 text-white cursor-pointer">＋ Addition</button>
+        <button type="button" data-as-mode="sub" class="as-mode-btn px-2.5 py-1 rounded-lg font-medium border border-slate-300 dark:border-slate-700 cursor-pointer">− Subtraction</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">First Number (decimals OK)</label>
+          <input id="asInputA" type="text" value="248.7" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono font-bold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Second Number (decimals OK)</label>
+          <input id="asInputB" type="text" value="36.45" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono font-bold" />
+        </div>
+      </div>
+      <div id="asLivePreview" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 font-mono text-xs"></div>
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button id="btnDeleteAddSub" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200 cursor-pointer">Erase</button>
+        <div class="flex gap-2 ml-auto">
+          <button id="btnCancelAddSub" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 cursor-pointer">Cancel</button>
+          <button id="btnSaveAddSub" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">Place on Board</button>
         </div>
       </div>
     </div>
@@ -688,13 +901,6 @@
     </div>
   </div>
 
-  <!-- ROOM / SUPABASE SYNC MODAL -->
-  <div id="roomModal" style="display:none" class="hidden fixed inset-0 z-[200] bg-slate-900/55 backdrop-blur-sm items-center justify-center p-4">
-<!-- ... existing existing code ... -->
-      </div>
-    </div>
-  </div>
-
   <!-- LCD SOLVER MODAL -->
   <div id="lcdModal" style="display:none" class="hidden fixed inset-0 z-[200] bg-slate-900/55 backdrop-blur-sm items-center justify-center p-4">
     <div class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-3">
@@ -719,6 +925,85 @@
         <div class="flex gap-2 ml-auto">
           <button id="btnCancelLcd" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 cursor-pointer">Cancel</button>
           <button id="btnSaveLcd" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">Place on Board</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DECIMALS × / ÷ 10, 100, 1000 MODAL -->
+  <div id="dec10Modal" style="display:none" class="hidden fixed inset-0 z-[200] bg-slate-900/55 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 id="dec10ModalTitle" class="text-sm font-bold">Decimals × 10, 100, 1000</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Shows complete decimal point shift, placeholder zeros &amp; every hop step-by-step</p>
+        </div>
+        <button id="btnCloseDec10Modal" type="button" class="text-slate-400 hover:text-slate-600 text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+        <button type="button" data-d10-op="mul" class="d10-op-btn px-2.5 py-1 rounded-lg font-semibold bg-orange-500 text-white cursor-pointer">× Multiply</button>
+        <button type="button" data-d10-op="div" class="d10-op-btn px-2.5 py-1 rounded-lg font-medium border border-slate-300 dark:border-slate-700 cursor-pointer">÷ Divide</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Decimal Number</label>
+          <input id="dec10InputNum" type="text" value="3.45" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono font-bold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Power of 10</label>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-d10-pow="10" class="d10-pow-btn px-2 py-2 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 cursor-pointer">10</button>
+            <button type="button" data-d10-pow="100" class="d10-pow-btn px-2 py-2 rounded-xl text-xs font-bold bg-orange-500 text-white border border-orange-500 cursor-pointer">100</button>
+            <button type="button" data-d10-pow="1000" class="d10-pow-btn px-2 py-2 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 cursor-pointer">1000</button>
+          </div>
+        </div>
+      </div>
+      <div id="dec10LivePreview" class="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 font-mono text-xs"></div>
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button id="btnDeleteDec10" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200 cursor-pointer">Erase</button>
+        <div class="flex gap-2 ml-auto">
+          <button id="btnCancelDec10" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 cursor-pointer">Cancel</button>
+          <button id="btnSaveDec10" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-orange-500 hover:bg-orange-600 text-white cursor-pointer">Place on Board</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROOM / SUPABASE SYNC MODAL -->
+  <div id="roomModal" style="display:none" class="hidden fixed inset-0 z-[200] bg-slate-900/55 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold">Room &amp; Live Share</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Collaborate locally or sync via Supabase</p>
+        </div>
+        <button id="btnCloseRoomModal" type="button" class="text-slate-400 hover:text-slate-600 text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Room Code</label>
+          <input id="roomCodeInput" type="text" value="math-lab-01" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Your Name</label>
+          <input id="displayNameInput" type="text" value="Teacher" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+        </div>
+      </div>
+      <div class="space-y-2">
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Supabase URL (optional)</label>
+          <input id="supabaseUrlInput" type="text" placeholder="https://xyz.supabase.co" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold mb-1">Supabase Anon Key (optional)</label>
+          <input id="supabaseKeyInput" type="password" placeholder="eyJ..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono" />
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button id="btnCopySql" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-300 dark:border-slate-700 cursor-pointer">Copy SQL Setup</button>
+        <div class="flex gap-2">
+          <button id="btnDisconnectRoom" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 cursor-pointer">Local Only</button>
+          <button id="btnConnectRoom" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">Connect</button>
         </div>
       </div>
     </div>
@@ -790,6 +1075,8 @@
           { id: 'lg-seed-12-18', kind: 'lcmgcd', x: 530, y: 1120, mode: 'both', view: 'steps', numbersText: '12, 18', stepIndex: 99 },
           { id: 'pct-seed-25-240', kind: 'percent', x: 530, y: 1470, mode: 'of', dir: 'inc', a: '25', b: '240', stepIndex: 99 },
           { id: 'lcd-seed-12-18', kind: 'lcd', x: 58, y: 1470, mode: 'divisor', valuesText: '12, 18', stepIndex: 99 },
+          { id: 'add-seed-2487-3645', kind: 'addsub', op: 'add', x: 58, y: 1840, a: '248.7', b: '36.45', stepIndex: 99 },
+          { id: 'sub-seed-5023-16875', kind: 'addsub', op: 'sub', x: 530, y: 1840, a: '502.3', b: '168.75', stepIndex: 99 },
         ],
       },
       participants: [{ name: 'Teacher (You)', role: 'teacher', online: true }],
@@ -1164,22 +1451,14 @@
       if (m === 'denom') {
         const parts = String(rawValues ?? '').split(/[,;]+/).map(s => s.trim()).filter(Boolean);
         if (parts.length < 2 || parts.length > 6) return { valid: false, error: 'Enter 2 to 6 fractions or denominators.', steps: [], resultText: '?', note: '' };
-        const denoms = [];
-        const parsedLabels = [];
+        const denoms = [], parsedLabels = [];
         for (const p of parts) {
           const pf = parseFractionInput(p);
-          if (pf.valid && p.includes('/')) {
-            denoms.push(Math.abs(pf.d));
-            parsedLabels.push(`${p} → d=${Math.abs(pf.d)}`);
-          } else if (/^\d+$/.test(p) && Number(p) >= 1) {
-            denoms.push(Number(p));
-            parsedLabels.push(`d=${Number(p)}`);
-          } else {
-            return { valid: false, error: `Invalid fraction/denominator: "${p}".`, steps: [], resultText: '?', note: '' };
-          }
+          if (pf.valid && p.includes('/')) { denoms.push(Math.abs(pf.d)); parsedLabels.push(`${p} → d=${Math.abs(pf.d)}`); }
+          else if (/^\d+$/.test(p) && Number(p) >= 1) { denoms.push(Number(p)); parsedLabels.push(`d=${Number(p)}`); }
+          else return { valid: false, error: `Invalid fraction/denominator: "${p}".`, steps: [], resultText: '?', note: '' };
         }
-        let lcdVal = denoms[0];
-        const pairSteps = [];
+        let lcdVal = denoms[0]; const pairSteps = [];
         for (let i = 1; i < denoms.length; i++) {
           const prev = lcdVal, cur = denoms[i], g = gcdInt(prev, cur);
           lcdVal = lcmInt(prev, cur);
@@ -1211,9 +1490,207 @@
       return {
         valid: true, mode: 'divisor', nums, commonAll, commonGt1, lcdVal, gcdVal,
         resultText: commonGt1.length > 0 ? `LCD = ${lcdVal}` : 'LCD = 1 (coprime)',
-        note: commonGt1.length > 0
-          ? 'In integer arithmetic, non-trivial Least Common Divisor means the smallest common divisor > 1.'
-          : 'No common divisor > 1 exists (coprime), so 1 is noted as the trivial common divisor.',
+        note: commonGt1.length > 0 ? 'In integer arithmetic, non-trivial Least Common Divisor means the smallest common divisor > 1.' : 'No common divisor > 1 exists (coprime), so 1 is noted as the trivial common divisor.',
+        steps
+      };
+    }
+
+    // ---------- ADDITION & SUBTRACTION STEP-BY-STEP ENGINE ----------
+    function getPlaceName(posFromDecimal) {
+      const intNames = ['Ones', 'Tens', 'Hundreds', 'Thousands', 'Ten-Thousands', 'Hundred-Thousands', 'Millions'];
+      const fracNames = ['Tenths', 'Hundredths', 'Thousandths', 'Ten-Thousandths', 'Hundred-Thousandths', 'Millionths'];
+      if (posFromDecimal >= 0) return intNames[posFromDecimal] || `10^${posFromDecimal}`;
+      return fracNames[Math.abs(posFromDecimal) - 1] || `10^${posFromDecimal}`;
+    }
+
+    function computeAddSubSteps(op, aRaw, bRaw) {
+      const aPart = parseDecimalParts(aRaw);
+      const bPart = parseDecimalParts(bRaw);
+      if (!aPart.valid || !bPart.valid) {
+        return { valid: false, error: 'Enter valid numbers (decimals OK).', steps: [], resultDisplay: '?' };
+      }
+      const mode = op === 'sub' ? 'sub' : 'add';
+      const maxInt = Math.max(aPart.intPart.length, bPart.intPart.length);
+      const maxFrac = Math.max(aPart.fracPart.length, bPart.fracPart.length);
+      const hasDecimals = maxFrac > 0;
+
+      let swapped = false, sign = '', topPart = aPart, botPart = bPart;
+      if (mode === 'sub' && Math.abs(aPart.value) < Math.abs(bPart.value)) {
+        swapped = true; sign = '-'; topPart = bPart; botPart = aPart;
+      }
+
+      const topInt = topPart.intPart.padStart(maxInt, '0');
+      const topFrac = topPart.fracPart.padEnd(maxFrac, '0');
+      const botInt = botPart.intPart.padStart(maxInt, '0');
+      const botFrac = botPart.fracPart.padEnd(maxFrac, '0');
+
+      const topDigits = `${topInt}${topFrac}`.split('').map(Number);
+      const botDigits = `${botInt}${botFrac}`.split('').map(Number);
+      const totalCols = topDigits.length;
+
+      const topGhost = topDigits.map((_, idx) => idx < maxInt ? idx < (maxInt - topPart.intPart.length) : (idx - maxInt) >= topPart.fracPart.length);
+      const botGhost = botDigits.map((_, idx) => idx < maxInt ? idx < (maxInt - botPart.intPart.length) : (idx - maxInt) >= botPart.fracPart.length);
+
+      const steps = [];
+      const resDigits = new Array(totalCols).fill(0);
+      const carryInByCol = new Array(totalCols).fill(0);
+      const borrowMarkByCol = new Array(totalCols).fill(null);
+
+      if (mode === 'add') {
+        let carry = 0;
+        for (let col = totalCols - 1; col >= 0; col--) {
+          const dA = topDigits[col], dB = botDigits[col], carryIn = carry;
+          carryInByCol[col] = carryIn;
+          const sum = dA + dB + carryIn;
+          const resDigit = sum % 10;
+          const carryOut = Math.floor(sum / 10);
+          resDigits[col] = resDigit;
+          carry = carryOut;
+          const posFromDec = col < maxInt ? (maxInt - 1 - col) : -(col - maxInt + 1);
+          const placeName = getPlaceName(posFromDec);
+          const expl = `${dA} + ${dB}${carryIn ? ` + ${carryIn} (carry)` : ''} = ${sum}` + (carryOut > 0 ? ` → write ${resDigit}, carry ${carryOut}` : ` → write ${resDigit}`);
+          steps.push({ step: steps.length + 1, col, placeName, dA, dB, carryIn, sum, resDigit, carryOut, borrowed: false, workingA: dA, explanation: expl });
+        }
+        let extraCarry = 0;
+        if (carry > 0) {
+          extraCarry = carry;
+          resDigits.unshift(carry);
+          steps.push({ step: steps.length + 1, col: -1, placeName: getPlaceName(maxInt), dA: 0, dB: 0, carryIn: carry, sum: carry, resDigit: carry, carryOut: 0, borrowed: false, workingA: carry, explanation: `Bring down final carry ${carry} → write ${carry}` });
+        }
+        const scaledRes = Number(resDigits.join('') || '0');
+        const resultDisplay = hasDecimals ? formatDecimalFromScaledInt(scaledRes, maxFrac, sign) : `${sign}${scaledRes.toLocaleString()}`;
+        return { valid: true, op: 'add', aDisplay: String(aRaw).trim(), bDisplay: String(bRaw).trim(), hasDecimals, maxInt, maxFrac, totalCols, topDigits, botDigits, topGhost, botGhost, resDigits, extraCarry, carryInByCol, borrowMarkByCol, swapped, sign, resultDisplay, steps };
+      }
+
+      const workingDigits = [...topDigits];
+      for (let col = totalCols - 1; col >= 0; col--) {
+        const origA = topDigits[col];
+        let workingA = workingDigits[col];
+        const dB = botDigits[col];
+        let borrowed = false, borrowFromCol = -1;
+        const posFromDec = col < maxInt ? (maxInt - 1 - col) : -(col - maxInt + 1);
+        const placeName = getPlaceName(posFromDec);
+
+        if (workingA < dB) {
+          borrowed = true;
+          let k = col - 1;
+          while (k >= 0 && workingDigits[k] === 0) k--;
+          if (k >= 0) {
+            borrowFromCol = k;
+            workingDigits[k] -= 1;
+            borrowMarkByCol[k] = workingDigits[k];
+            for (let m = k + 1; m < col; m++) { workingDigits[m] = 9; borrowMarkByCol[m] = 9; }
+            workingA += 10;
+            workingDigits[col] = workingA;
+            borrowMarkByCol[col] = workingA;
+          }
+        }
+        const resDigit = workingA - dB;
+        resDigits[col] = resDigit;
+        const expl = borrowed
+          ? `Borrow 1 from ${getPlaceName(borrowFromCol < maxInt ? (maxInt - 1 - borrowFromCol) : -(borrowFromCol - maxInt + 1))}: ${origA} becomes ${workingA} → ${workingA} − ${dB} = ${resDigit}`
+          : `${workingA} − ${dB} = ${resDigit}`;
+        steps.push({ step: steps.length + 1, col, placeName, dA: origA, dB, workingA, borrowed, borrowFromCol, resDigit, carryIn: 0, carryOut: 0, explanation: expl });
+      }
+      const scaledRes = Number(resDigits.join('') || '0');
+      const resultDisplay = hasDecimals ? formatDecimalFromScaledInt(scaledRes, maxFrac, sign) : `${sign}${scaledRes.toLocaleString()}`;
+      return { valid: true, op: 'sub', aDisplay: String(aRaw).trim(), bDisplay: String(bRaw).trim(), hasDecimals, maxInt, maxFrac, totalCols, topDigits, botDigits, topGhost, botGhost, resDigits, extraCarry: 0, carryInByCol, borrowMarkByCol, swapped, sign, resultDisplay, steps };
+    }
+
+    // ---------- DECIMALS × / ÷ 10, 100, 1000 ENGINE ----------
+    function computeDec10Steps(op, numRaw, powerRaw) {
+      const parsed = parseDecimalParts(numRaw);
+      const power = [10, 100, 1000].includes(Number(powerRaw)) ? Number(powerRaw) : 100;
+      const zeros = Math.round(Math.log10(power));
+      const mode = op === 'div' ? 'div' : 'mul';
+      if (!parsed.valid) {
+        return { valid: false, error: 'Enter a valid decimal or whole number.', steps: [], resultDisplay: '?' };
+      }
+      const sign = parsed.sign;
+      const rawDigits = `${parsed.intPart}${parsed.fracPart}`;
+      const startDotIdx = parsed.intPart.length; // index where '.' sits in rawDigits
+
+      const formatAtDot = (digits, dotIdx) => {
+        let d = digits;
+        let idx = dotIdx;
+        if (idx <= 0) {
+          d = '0'.repeat(1 - idx) + d;
+          idx = 1;
+        }
+        if (idx > d.length) {
+          d = d + '0'.repeat(idx - d.length);
+        }
+        const leftRaw = d.slice(0, idx);
+        const rightRaw = d.slice(idx);
+        const left = leftRaw.replace(/^0+(?=\d)/, '') || '0';
+        const right = rightRaw.replace(/0+$/, '');
+        return {
+          display: `${sign}${left}${right ? '.' + right : ''}`,
+          left, right,
+          paddedDigits: d,
+          dotPos: idx
+        };
+      };
+
+      const steps = [];
+      const dirLabel = mode === 'mul' ? 'RIGHT' : 'LEFT';
+      const opSym = mode === 'mul' ? '×' : '÷';
+      const origFormatted = formatAtDot(rawDigits, startDotIdx);
+
+      steps.push({
+        badge: 'Rule',
+        title: `Count zeros in ${power}`,
+        explanation: `${power} has ${zeros} zero${zeros > 1 ? 's' : ''}, so move the decimal point ${zeros} place${zeros > 1 ? 's' : ''} to the ${dirLabel}.`,
+        expr: `${origFormatted.display} ${opSym} ${power}  (${zeros} hop${zeros > 1 ? 's' : ''} ${dirLabel})`,
+        digits: origFormatted.paddedDigits,
+        dotPos: origFormatted.dotPos,
+        addedZeros: 0
+      });
+
+      let curDigits = rawDigits;
+      let curDot = startDotIdx;
+      for (let h = 1; h <= zeros; h++) {
+        let addedZeros = 0;
+        if (mode === 'mul') {
+          curDot += 1;
+          if (curDot > curDigits.length) { curDigits += '0'; addedZeros = 1; }
+        } else {
+          curDot -= 1;
+          if (curDot < 0) { curDigits = '0' + curDigits; curDot = 0; addedZeros = 1; }
+        }
+        const snap = formatAtDot(curDigits, curDot);
+        const zeroNote = addedZeros > 0 ? ' (added placeholder 0)' : '';
+        steps.push({
+          badge: `Hop ${h}/${zeros}`,
+          title: `Move decimal point 1 place ${dirLabel}${zeroNote}`,
+          explanation: `After hop ${h} of ${zeros}, the value becomes ${snap.display}.`,
+          expr: `${snap.display}`,
+          digits: snap.paddedDigits,
+          dotPos: snap.dotPos,
+          addedZeros
+        });
+      }
+
+      const finalSnap = formatAtDot(curDigits, curDot);
+      steps.push({
+        badge: 'Result',
+        title: 'Final simplified answer',
+        explanation: `${origFormatted.display} ${opSym} ${power} = ${finalSnap.display}`,
+        expr: `${origFormatted.display} ${opSym} ${power} = ${finalSnap.display}`,
+        digits: finalSnap.paddedDigits,
+        dotPos: finalSnap.dotPos,
+        addedZeros: 0
+      });
+
+      return {
+        valid: true,
+        op: mode,
+        power,
+        zeros,
+        dirLabel,
+        opSym,
+        numDisplay: origFormatted.display,
+        resultDisplay: finalSnap.display,
         steps
       };
     }
@@ -1245,10 +1722,7 @@
 
     function mkCtrlBtn(label, cls, fn, disabled = false) {
       const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = label;
-      b.className = cls + ' cursor-pointer';
-      b.disabled = disabled;
+      b.type = 'button'; b.textContent = label; b.className = cls + ' cursor-pointer'; b.disabled = disabled;
       b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
       return b;
     }
@@ -1265,12 +1739,10 @@
       const intLen = calc.integralLen, numDigits = calc.digits.length, divStr = String(calc.divisor || '1'), divCols = divStr.length;
       const getGridCol = (c) => (1 + divCols + 1) + (hasDec && c >= intLen ? c + 1 : c);
 
-      const el = document.createElement('div');
-      el.className = 'wb-overlay-item wb-longdiv-card';
+      const el = document.createElement('div'); el.className = 'wb-overlay-item wb-longdiv-card';
       el.style.left = `${item.x || 0}px`; el.style.top = `${item.y || 0}px`;
 
-      const topBar = document.createElement('div');
-      topBar.className = 'flex items-center justify-between gap-2 text-[11px] font-bold mb-2 pb-1.5 border-b border-slate-200 dark:border-slate-700';
+      const topBar = document.createElement('div'); topBar.className = 'flex items-center justify-between gap-2 text-[11px] font-bold mb-2 pb-1.5 border-b border-slate-200 dark:border-slate-700';
       topBar.innerHTML = `<span class="text-indigo-700 dark:text-indigo-300">⟌ Long Division · ${escapeHtml(calc.originalDivisor)} ÷ ${escapeHtml(calc.originalDividend)} · ${activeStep}/${totalSteps}</span>`;
       const controls = document.createElement('div'); controls.className = 'flex items-center gap-1';
       controls.append(
@@ -1315,7 +1787,6 @@
         const st = visibleSteps.find(s => s.digitIndex === c);
         const qCell = document.createElement('div'); qCell.className = `wb-ld-cell ${st?.isDecimal ? 'text-sky-600' : 'text-indigo-700 dark:text-indigo-300'}`; qCell.style.gridRow = String(rowCursor); qCell.style.gridColumn = String(getGridCol(c)); qCell.textContent = st ? String(st.qDigit) : ''; grid.appendChild(qCell);
       }
-
       rowCursor++;
       const divCell = document.createElement('div'); divCell.style.gridRow = String(rowCursor); divCell.style.gridColumn = `2 / span ${divCols}`; divCell.className = 'text-right pr-1.5'; divCell.textContent = divStr; grid.appendChild(divCell);
 
@@ -1339,8 +1810,7 @@
           const bdCell = document.createElement('div'); bdCell.className = 'wb-ld-cell font-semibold text-sky-600'; bdCell.style.gridRow = String(rowCursor); bdCell.style.gridColumn = String(getGridCol(endCol + 1)); bdCell.textContent = String(s.nextDigit); grid.appendChild(bdCell);
         }
       });
-      bracketWrap.appendChild(grid);
-      body.append(flow, bracketWrap); el.appendChild(body);
+      bracketWrap.appendChild(grid); body.append(flow, bracketWrap); el.appendChild(body);
       const footer = document.createElement('div'); footer.className = 'mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold';
       footer.innerHTML = `<span class="px-2 py-0.5 rounded wb-pill-q">Quotient: ${escapeHtml(activeStep === totalSteps ? calc.quotientDisplay : visibleSteps.map(s => (hasDec && s.digitIndex === intLen ? '.' : '') + s.qDigit).join(''))}</span><span class="px-2 py-0.5 rounded wb-pill-r">Ending: ${escapeHtml(activeStep === totalSteps ? calc.endingLabel : `R ${lastStep?.rem ?? 0}`)}</span>`;
       el.appendChild(footer);
@@ -1418,6 +1888,123 @@
       return el;
     }
 
+    function buildAddSubCard(item) {
+      const op = item.op === 'sub' ? 'sub' : 'add';
+      const isAdd = op === 'add';
+      const calc = computeAddSubSteps(op, item.a, item.b);
+      const totalSteps = Math.max(1, calc.steps.length);
+      const activeStep = Math.max(1, Math.min(totalSteps, Number(item.stepIndex ?? totalSteps)));
+      const visibleSteps = calc.valid ? calc.steps.slice(0, activeStep) : [];
+      const activeColSet = new Set(visibleSteps.map(s => s.col));
+
+      const el = document.createElement('div');
+      el.className = `wb-overlay-item wb-addsub-card ${isAdd ? 'wb-add-card' : 'wb-sub-card'}`;
+      el.style.left = `${item.x || 0}px`; el.style.top = `${item.y || 0}px`;
+
+      const topBar = document.createElement('div');
+      topBar.className = `flex items-center justify-between gap-2 text-[11px] font-bold mb-2 pb-1.5 border-b ${isAdd ? 'border-emerald-200 dark:border-emerald-800/70' : 'border-rose-200 dark:border-rose-800/70'}`;
+      topBar.innerHTML = `<span class="${isAdd ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}">${isAdd ? '＋ Addition' : '− Subtraction'} · ${escapeHtml(calc.aDisplay)} ${isAdd ? '+' : '−'} ${escapeHtml(calc.bDisplay)} · ${activeStep}/${totalSteps}</span>`;
+      const controls = document.createElement('div'); controls.className = 'flex items-center gap-1';
+      controls.append(
+        mkCtrlBtn('◀', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 disabled:opacity-40', () => { clearAutoPlay(item.id); item.stepIndex = activeStep - 1; renderBoard(); }, activeStep <= 1),
+        mkCtrlBtn('▶', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 disabled:opacity-40', () => { clearAutoPlay(item.id); item.stepIndex = activeStep + 1; renderBoard(); }, activeStep >= totalSteps),
+        mkCtrlBtn(autoPlayTimers[item.id] ? '⏸' : '⏯', `px-1.5 py-0.5 rounded ${isAdd ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`, () => toggleAutoPlay(item, totalSteps)),
+        mkCtrlBtn('All', `px-1.5 py-0.5 rounded ${isAdd ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`, () => { clearAutoPlay(item.id); item.stepIndex = totalSteps; renderBoard(); }),
+        mkCtrlBtn('✎', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800', () => openAddSubModal('edit', item)),
+        mkCtrlBtn('×', 'px-1.5 py-0.5 rounded bg-rose-100 text-rose-700', () => removeBoardItem(item.id))
+      );
+      topBar.appendChild(controls); el.appendChild(topBar);
+
+      if (!calc.valid) {
+        el.innerHTML += `<div class="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs">${escapeHtml(calc.error)}</div>`;
+        attachDrag(el, item, topBar);
+        return el;
+      }
+
+      if (calc.hasDecimals) {
+        const dpBanner = document.createElement('div');
+        dpBanner.className = 'mb-2 px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 flex items-center justify-between text-[11px] font-semibold text-sky-800 dark:text-sky-200';
+        dpBanner.innerHTML = `<span>Decimals aligned to <b>${calc.maxFrac}</b> decimal place(s)</span><span class="wb-dec-badge">Aligned</span>`;
+        el.appendChild(dpBanner);
+      }
+
+      if (calc.swapped) {
+        const swBanner = document.createElement('div');
+        swBanner.className = 'mb-2 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-800 dark:text-amber-200';
+        swBanner.textContent = `Since ${calc.aDisplay} < ${calc.bDisplay}, computing ${calc.bDisplay} − ${calc.aDisplay} and applying a minus (−) sign.`;
+        el.appendChild(swBanner);
+      }
+
+      const showExtra = isAdd && calc.extraCarry > 0;
+      const colTracks = ['1.5ch'];
+      for (let c = 0; c < calc.totalCols; c++) {
+        if (calc.hasDecimals && c === calc.maxInt) colTracks.push('0.7ch');
+        colTracks.push('1.6ch');
+      }
+      const getGridCol = (c) => 2 + c + (calc.hasDecimals && c >= calc.maxInt ? 1 : 0);
+
+      const gridWrap = document.createElement('div'); gridWrap.className = 'flex justify-center py-1 overflow-x-auto';
+      const grid = document.createElement('div'); grid.className = 'wb-as-grid'; grid.style.gridTemplateColumns = colTracks.join(' ');
+
+      for (let c = 0; c < calc.totalCols; c++) {
+        const cell = document.createElement('div'); cell.className = 'text-center min-h-[20px] flex items-end justify-center';
+        cell.style.gridRow = '1'; cell.style.gridColumn = String(getGridCol(c));
+        if (isAdd) {
+          const carryVal = calc.carryInByCol[c];
+          if (carryVal > 0 && activeColSet.has(c)) cell.innerHTML = `<span class="wb-as-carry wb-as-carry-add">+${carryVal}</span>`;
+        } else {
+          const bVal = calc.borrowMarkByCol[c];
+          const revealed = visibleSteps.some(s => s.borrowed && (s.col === c || s.borrowFromCol <= c));
+          if (bVal !== null && revealed) cell.innerHTML = `<span class="wb-as-carry wb-as-carry-sub">${bVal}</span>`;
+        }
+        grid.appendChild(cell);
+      }
+
+      for (let c = 0; c < calc.totalCols; c++) {
+        if (calc.hasDecimals && c === calc.maxInt) { const dot = document.createElement('div'); dot.className = 'text-center text-sky-600 font-bold'; dot.style.gridRow = '2'; dot.style.gridColumn = String(2 + calc.maxInt); dot.textContent = '.'; grid.appendChild(dot); }
+        const cell = document.createElement('div'); cell.className = `text-center ${calc.topGhost[c] ? 'wb-as-ghost' : ''}`;
+        cell.style.gridRow = '2'; cell.style.gridColumn = String(getGridCol(c)); cell.textContent = String(calc.topDigits[c]); grid.appendChild(cell);
+      }
+
+      const opCell = document.createElement('div'); opCell.className = `text-center font-extrabold wb-as-bar-row ${isAdd ? 'text-emerald-600' : 'text-rose-600'}`;
+      opCell.style.gridRow = '3'; opCell.style.gridColumn = '1'; opCell.textContent = isAdd ? '+' : '−'; grid.appendChild(opCell);
+
+      for (let c = 0; c < calc.totalCols; c++) {
+        if (calc.hasDecimals && c === calc.maxInt) { const dot = document.createElement('div'); dot.className = 'text-center text-sky-600 font-bold wb-as-bar-row'; dot.style.gridRow = '3'; dot.style.gridColumn = String(2 + calc.maxInt); dot.textContent = '.'; grid.appendChild(dot); }
+        const cell = document.createElement('div'); cell.className = `text-center wb-as-bar-row ${calc.botGhost[c] ? 'wb-as-ghost' : ''}`;
+        cell.style.gridRow = '3'; cell.style.gridColumn = String(getGridCol(c)); cell.textContent = String(calc.botDigits[c]); grid.appendChild(cell);
+      }
+
+      if (showExtra && activeColSet.has(-1)) {
+        const ec = document.createElement('div'); ec.className = 'text-center font-extrabold wb-as-result-row text-emerald-700 dark:text-emerald-300';
+        ec.style.gridRow = '4'; ec.style.gridColumn = '1'; ec.textContent = String(calc.extraCarry); grid.appendChild(ec);
+      }
+      const resOffset = showExtra ? 1 : 0;
+      for (let c = 0; c < calc.totalCols; c++) {
+        if (calc.hasDecimals && c === calc.maxInt) { const dot = document.createElement('div'); dot.className = 'text-center text-sky-600 font-bold wb-as-result-row'; dot.style.gridRow = '4'; dot.style.gridColumn = String(2 + calc.maxInt); dot.textContent = '.'; grid.appendChild(dot); }
+        const cell = document.createElement('div'); cell.className = `text-center font-extrabold wb-as-result-row ${isAdd ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`;
+        cell.style.gridRow = '4'; cell.style.gridColumn = String(getGridCol(c)); cell.textContent = activeColSet.has(c) ? String(calc.resDigits[c + resOffset]) : ''; grid.appendChild(cell);
+      }
+
+      gridWrap.appendChild(grid); el.appendChild(gridWrap);
+
+      const list = document.createElement('div'); list.className = 'mt-2 space-y-1 max-h-40 overflow-y-auto text-[11px]';
+      visibleSteps.forEach((st, idx) => {
+        const row = document.createElement('div'); const isLast = idx === visibleSteps.length - 1;
+        row.className = `p-1.5 rounded-lg border font-mono ${isLast ? (isAdd ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-300' : 'bg-rose-50/90 dark:bg-rose-950/40 border-rose-300') : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700'}`;
+        row.innerHTML = `<span class="font-bold ${isAdd ? 'text-emerald-800 dark:text-emerald-300' : 'text-rose-800 dark:text-rose-300'}">S${st.step} (${escapeHtml(st.placeName)}):</span> ${escapeHtml(st.explanation)}`;
+        list.appendChild(row);
+      });
+      el.appendChild(list);
+
+      const footer = document.createElement('div'); footer.className = 'mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold';
+      footer.innerHTML = `<span class="px-2 py-0.5 rounded ${isAdd ? 'wb-pill-g' : 'wb-pill-q'}">${escapeHtml(calc.aDisplay)} ${isAdd ? '+' : '−'} ${escapeHtml(calc.bDisplay)}</span><span class="px-2 py-0.5 rounded wb-pill-r">Result: ${escapeHtml(calc.resultDisplay)}</span>`;
+      el.appendChild(footer);
+
+      attachDrag(el, item, topBar);
+      return el;
+    }
+
     function buildMultiplicationCard(item) {
       const calc = computeMultiplication(item.multiplicand, item.multiplier);
       const totalSteps = Math.max(1, calc.partialRows.length + 1);
@@ -1457,8 +2044,7 @@
         calc.bParts.forEach(bp => {
           html += `<tr><th class="border border-violet-200 p-1.5 bg-violet-50 dark:bg-violet-950/40">${bp}</th>` + calc.aParts.map(ap => `<td class="border border-violet-200 p-1.5 text-center font-bold">${roundClean(ap * bp, 6)}</td>`).join('') + `</tr>`;
         });
-        tbl.innerHTML = html + `</tbody>`;
-        el.appendChild(tbl);
+        tbl.innerHTML = html + `</tbody>`; el.appendChild(tbl);
       } else {
         const totalStr = calc.rawProductStr;
         const cols = Math.max(calc.aStr.length, calc.bStr.length + 1, totalStr.length) + 1;
@@ -1693,8 +2279,7 @@
       } else {
         const note = document.createElement('div');
         note.className = 'mb-2 px-2.5 py-1.5 rounded-lg bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-[11px] text-indigo-900 dark:text-indigo-200';
-        note.textContent = calc.note;
-        el.appendChild(note);
+        note.textContent = calc.note; el.appendChild(note);
 
         const list = document.createElement('div'); list.className = 'space-y-1.5 text-xs';
         visibleSteps.forEach((st, idx) => {
@@ -1713,17 +2298,215 @@
       return el;
     }
 
-    function buildTextOrMathCard(item) {
-      const el = document.createElement('div'); el.className = 'wb-overlay-item min-w-[180px] max-w-[360px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 shadow-md p-2.5';
+    function buildDec10Card(item) {
+      const op = item.op === 'div' ? 'div' : 'mul';
+      const isMul = op === 'mul';
+      const power = [10, 100, 1000].includes(Number(item.power)) ? Number(item.power) : 100;
+      const calc = computeDec10Steps(op, item.num, power);
+      const totalSteps = Math.max(1, calc.steps.length);
+      const activeStep = Math.max(1, Math.min(totalSteps, Number(item.stepIndex ?? totalSteps)));
+      const visibleSteps = calc.valid ? calc.steps.slice(0, activeStep) : [];
+      const curSnap = visibleSteps[visibleSteps.length - 1] || null;
+
+      const el = document.createElement('div');
+      el.className = 'wb-overlay-item wb-dec10-card';
       el.style.left = `${item.x || 0}px`; el.style.top = `${item.y || 0}px`;
-      const bar = document.createElement('div'); bar.className = 'flex items-center justify-between text-[10px] font-bold text-slate-400 mb-1 pb-1 border-b border-slate-100 dark:border-slate-800';
-      bar.innerHTML = `<span>${item.kind === 'math' ? 'KaTeX' : item.kind === 'box' ? 'Response Box' : 'Note'}</span>`;
-      bar.appendChild(mkCtrlBtn('×', 'text-rose-500 px-1', () => removeBoardItem(item.id)));
+      if (!isMul) {
+        el.style.borderColor = '#d946ef';
+        el.style.boxShadow = '0 12px 28px -8px rgba(192, 38, 211, 0.2)';
+      }
+
+      const topBar = document.createElement('div');
+      topBar.className = `flex items-center justify-between gap-2 text-[11px] font-bold mb-2 pb-1.5 border-b ${isMul ? 'border-orange-200 dark:border-orange-800/70' : 'border-fuchsia-200 dark:border-fuchsia-800/70'}`;
+      topBar.innerHTML = `<span class="${isMul ? 'text-orange-700 dark:text-orange-300' : 'text-fuchsia-700 dark:text-fuchsia-300'}">${isMul ? '× Decimal' : '÷ Decimal'} · ${escapeHtml(calc.numDisplay || item.num)} ${isMul ? '×' : '÷'} ${power} · ${activeStep}/${totalSteps}</span>`;
+      const controls = document.createElement('div'); controls.className = 'flex items-center gap-1';
+      controls.append(
+        mkCtrlBtn('◀', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 disabled:opacity-40', () => { clearAutoPlay(item.id); item.stepIndex = activeStep - 1; renderBoard(); }, activeStep <= 1),
+        mkCtrlBtn('▶', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 disabled:opacity-40', () => { clearAutoPlay(item.id); item.stepIndex = activeStep + 1; renderBoard(); }, activeStep >= totalSteps),
+        mkCtrlBtn(autoPlayTimers[item.id] ? '⏸' : '⏯', `px-1.5 py-0.5 rounded ${isMul ? 'bg-orange-100 text-orange-800' : 'bg-fuchsia-100 text-fuchsia-800'}`, () => toggleAutoPlay(item, totalSteps)),
+        mkCtrlBtn('All', `px-1.5 py-0.5 rounded ${isMul ? 'bg-orange-50 text-orange-700' : 'bg-fuchsia-50 text-fuchsia-700'}`, () => { clearAutoPlay(item.id); item.stepIndex = totalSteps; renderBoard(); }),
+        mkCtrlBtn('✎', 'px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800', () => openDec10Modal('edit', item)),
+        mkCtrlBtn('×', 'px-1.5 py-0.5 rounded bg-rose-100 text-rose-700', () => removeBoardItem(item.id))
+      );
+      topBar.appendChild(controls); el.appendChild(topBar);
+
+      if (!calc.valid) {
+        el.innerHTML += `<div class="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs">${escapeHtml(calc.error)}</div>`;
+      } else {
+        // Visual digit strip showing current decimal point position
+        if (curSnap && curSnap.digits) {
+          const strip = document.createElement('div');
+          strip.className = 'mb-2.5 p-2.5 rounded-xl bg-amber-50/60 dark:bg-slate-800/70 border border-amber-200/80 dark:border-slate-700 flex flex-wrap items-center justify-center gap-1';
+          const chars = curSnap.digits.split('');
+          chars.forEach((ch, idx) => {
+            if (idx === curSnap.dotPos) {
+              const dot = document.createElement('span'); dot.className = 'wb-dec10-dot'; dot.textContent = '.'; strip.appendChild(dot);
+            }
+            const cell = document.createElement('span');
+            cell.className = `wb-dec10-digit${ch === '0' ? ' is-zero' : ''}`;
+            cell.textContent = ch;
+            strip.appendChild(cell);
+          });
+          if (curSnap.dotPos >= chars.length) {
+            const dot = document.createElement('span'); dot.className = 'wb-dec10-dot'; dot.textContent = '.'; strip.appendChild(dot);
+          }
+          el.appendChild(strip);
+        }
+
+        const list = document.createElement('div'); list.className = 'space-y-1.5 text-xs';
+        visibleSteps.forEach((st, idx) => {
+          const isLast = idx === visibleSteps.length - 1;
+          const row = document.createElement('div');
+          row.className = `p-2 rounded-xl border ${isLast ? (isMul ? 'bg-orange-50/90 dark:bg-orange-950/40 border-orange-300' : 'bg-fuchsia-50/90 dark:bg-fuchsia-950/40 border-fuchsia-300') : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700'}`;
+          row.innerHTML = `<div class="flex items-center justify-between gap-2"><span class="font-semibold text-[11px] ${isMul ? 'text-orange-800 dark:text-orange-300' : 'text-fuchsia-800 dark:text-fuchsia-300'}">Step ${idx + 1}: ${escapeHtml(st.title)}</span><span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-white dark:bg-slate-900 border">${escapeHtml(st.badge)}</span></div><div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(st.explanation)}</div><div class="font-mono text-[11px] font-semibold mt-0.5">${escapeHtml(st.expr)}</div>`;
+          list.appendChild(row);
+        });
+        el.appendChild(list);
+
+        const footer = document.createElement('div'); footer.className = 'mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold';
+        footer.innerHTML = `<span class="px-2 py-0.5 rounded wb-pill-q">${escapeHtml(calc.numDisplay)} ${calc.opSym} ${calc.power} (${calc.zeros} hop${calc.zeros > 1 ? 's' : ''} ${calc.dirLabel})</span><span class="px-2 py-0.5 rounded wb-pill-r">Answer: ${escapeHtml(calc.resultDisplay)}</span>`;
+        el.appendChild(footer);
+      }
+
+      attachDrag(el, item, topBar);
+      return el;
+    }
+
+    let activeWbItemId = null;
+    function updateToolbarTextBadge(px) {
+      const badge = document.getElementById('wbTextSizeBadge');
+      if (badge && Number.isFinite(px)) badge.textContent = `${Math.round(px)}px`;
+    }
+
+    function adjustSelectedTextSize(delta) {
+      const clamped = (v) => Math.max(10, Math.min(96, Math.round(v)));
+      const sel = window.getSelection();
+      const overlays = document.getElementById('wbOverlays');
+
+      // 1) If there is a non-collapsed text selection inside the whiteboard, scale that exact text
+      if (sel && sel.rangeCount > 0 && !sel.isCollapsed && overlays) {
+        const range = sel.getRangeAt(0);
+        if (overlays.contains(range.commonAncestorContainer)) {
+          const anchorEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+          const curSize = anchorEl ? (parseFloat(window.getComputedStyle(anchorEl).fontSize) || 14) : 14;
+          const nextSize = clamped(curSize + delta);
+          try {
+            const span = document.createElement('span');
+            span.style.fontSize = `${nextSize}px`;
+            span.appendChild(range.extractContents());
+            range.insertNode(span);
+            sel.removeAllRanges();
+            const newRange = document.createRange();
+            newRange.selectNodeContents(span);
+            sel.addRange(newRange);
+            updateToolbarTextBadge(nextSize);
+            const cardEl = span.closest('.wb-note-card');
+            if (cardEl && cardEl.dataset.itemId) {
+              const found = appState.wb.items.find(x => x.id === cardEl.dataset.itemId);
+              if (found) { found.html = cardEl.querySelector('.wb-note-body')?.innerHTML; syncRoomState(); }
+            }
+            return;
+          } catch (err) {
+            // Fallback to active card scaling if range spans complex nodes
+          }
+        }
+      }
+
+      // 2) Otherwise, scale the currently active Note / Symbol / Math / Response Box
+      if (activeWbItemId) {
+        const item = appState.wb.items.find(x => x.id === activeWbItemId);
+        if (item && ['text', 'math', 'box'].includes(item.kind)) {
+          const cur = Number(item.fontSize || (item.isSymbol ? 28 : 14));
+          item.fontSize = clamped(cur + delta);
+          updateToolbarTextBadge(item.fontSize);
+          renderBoard();
+          syncRoomState();
+          return;
+        }
+      }
+      showToast('Select text on the whiteboard or click a Note box first.');
+    }
+
+    function buildTextOrMathCard(item) {
+      const clamped = (v) => Math.max(10, Math.min(96, Math.round(v)));
+      const fontSize = clamped(Number(item.fontSize || (item.isSymbol ? 28 : 14)));
+      item.fontSize = fontSize;
+
+      const el = document.createElement('div');
+      el.className = `wb-overlay-item wb-note-card${activeWbItemId === item.id ? ' is-active' : ''}`;
+      el.dataset.itemId = item.id;
+      el.style.left = `${item.x || 0}px`;
+      el.style.top = `${item.y || 0}px`;
+      el.style.width = `${item.width || (item.isSymbol ? 140 : 210)}px`;
+      el.style.height = `${item.height || (item.isSymbol ? 84 : 110)}px`;
+
+      const bar = document.createElement('div');
+      bar.className = 'flex items-center justify-between gap-1 text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1 pb-1 border-b border-slate-200 dark:border-slate-800 flex-shrink-0';
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = item.kind === 'math' ? 'KaTeX' : item.kind === 'box' ? 'Response Box' : (item.isSymbol ? 'Symbol' : 'Note');
+      bar.appendChild(titleSpan);
+
+      const ctrls = document.createElement('div');
+      ctrls.className = 'flex items-center gap-0.5';
+      const sizeBadge = document.createElement('span');
+      sizeBadge.className = 'px-1 font-mono text-[10px] min-w-[28px] text-center';
+      sizeBadge.textContent = `${fontSize}px`;
+
+      const btnDown = mkCtrlBtn('A−', 'px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-indigo-900', () => {
+        item.fontSize = clamped(Number(item.fontSize || fontSize) - 2);
+        sizeBadge.textContent = `${item.fontSize}px`;
+        body.style.fontSize = `${item.fontSize}px`;
+        updateToolbarTextBadge(item.fontSize);
+        syncRoomState();
+      });
+      const btnUp = mkCtrlBtn('A+', 'px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-indigo-900', () => {
+        item.fontSize = clamped(Number(item.fontSize || fontSize) + 2);
+        sizeBadge.textContent = `${item.fontSize}px`;
+        body.style.fontSize = `${item.fontSize}px`;
+        updateToolbarTextBadge(item.fontSize);
+        syncRoomState();
+      });
+      const btnDel = mkCtrlBtn('×', 'text-rose-500 px-1 hover:bg-rose-50 dark:hover:bg-rose-950 rounded', () => {
+        if (activeWbItemId === item.id) activeWbItemId = null;
+        removeBoardItem(item.id);
+      });
+      ctrls.append(btnDown, sizeBadge, btnUp, btnDel);
+      bar.appendChild(ctrls);
       el.appendChild(bar);
-      const body = document.createElement('div'); body.className = 'text-xs whitespace-pre-wrap outline-none'; body.contentEditable = 'true';
-      if (item.kind === 'math' && window.katex) { try { window.katex.render(item.text || 'x^2', body, { throwOnError: false }); } catch (e) { body.textContent = item.text || ''; } }
-      else body.textContent = item.text || '';
-      body.addEventListener('blur', () => { item.text = body.textContent; syncRoomState(); });
+
+      const body = document.createElement('div');
+      body.className = `wb-note-body${item.isSymbol ? ' is-symbol' : ''}`;
+      body.style.fontSize = `${fontSize}px`;
+      body.contentEditable = 'true';
+      if (item.kind === 'math' && window.katex) {
+        try { window.katex.render(item.text || 'x^2', body, { throwOnError: false }); }
+        catch (e) { body.textContent = item.text || ''; }
+      } else if (item.html) {
+        body.innerHTML = item.html;
+      } else {
+        body.textContent = item.text || '';
+      }
+
+      const markActive = () => {
+        activeWbItemId = item.id;
+        updateToolbarTextBadge(item.fontSize);
+        document.querySelectorAll('.wb-note-card.is-active').forEach(c => c.classList.remove('is-active'));
+        el.classList.add('is-active');
+      };
+      el.addEventListener('pointerdown', markActive);
+      body.addEventListener('focus', markActive);
+      body.addEventListener('blur', () => {
+        item.text = body.textContent;
+        item.html = body.innerHTML;
+        syncRoomState();
+      });
+      el.addEventListener('pointerup', () => {
+        const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
+        if (w !== item.width || h !== item.height) {
+          item.width = w; item.height = h; syncRoomState();
+        }
+      });
+
       el.appendChild(body);
       attachDrag(el, item, bar);
       return el;
@@ -1747,12 +2530,14 @@
       appState.wb.items.forEach(item => {
         if (item.kind === 'longdiv') overlaysEl.appendChild(buildLongDivisionCard(item));
         else if (item.kind === 'quickdiv') overlaysEl.appendChild(buildQuickDivisionCard(item));
+        else if (item.kind === 'addsub') overlaysEl.appendChild(buildAddSubCard(item));
         else if (item.kind === 'multiply') overlaysEl.appendChild(buildMultiplicationCard(item));
         else if (item.kind === 'quickmult') overlaysEl.appendChild(buildQuickMultiplicationCard(item));
         else if (item.kind === 'fraction') overlaysEl.appendChild(buildFractionCard(item));
         else if (item.kind === 'lcmgcd') overlaysEl.appendChild(buildLcmGcdCard(item));
         else if (item.kind === 'percent') overlaysEl.appendChild(buildPercentCard(item));
         else if (item.kind === 'lcd') overlaysEl.appendChild(buildLcdCard(item));
+        else if (item.kind === 'dec10') overlaysEl.appendChild(buildDec10Card(item));
         else overlaysEl.appendChild(buildTextOrMathCard(item));
       });
     }
@@ -1775,9 +2560,11 @@
     let lcmGcdModalCtx = null, lcmGcdModalMode = 'both';
     let percentModalCtx = null, percentModalMode = 'of', percentModalDir = 'inc';
     let lcdModalCtx = null, lcdModalMode = 'divisor';
+    let dec10ModalCtx = null, dec10ModalOp = 'mul', dec10ModalPow = 100;
+    let addSubModalCtx = null, addSubModalMode = 'add';
 
     function closeAllMathModals() {
-      ['divModal', 'multModal', 'quickMultModal', 'fracModal', 'lcmGcdModal', 'percentModal', 'lcdModal', 'roomModal'].forEach(id => {
+      ['divModal', 'addSubModal', 'multModal', 'quickMultModal', 'fracModal', 'lcmGcdModal', 'percentModal', 'lcdModal', 'dec10Modal', 'roomModal'].forEach(id => {
         const m = document.getElementById(id);
         if (!m) return;
         m.classList.add('hidden');
@@ -1808,6 +2595,34 @@
       document.getElementById('btnDeleteDiv').classList.toggle('hidden', !isEdit);
       setDivEnd(isEdit ? (targetOrKind.endingMode || 'dec') : 'dec');
       showModal('divModal');
+    }
+
+    function setAddSubMode(mode) {
+      addSubModalMode = mode === 'sub' ? 'sub' : 'add';
+      const isAdd = addSubModalMode === 'add';
+      document.getElementById('addSubModalTitle').textContent = isAdd ? 'Step-by-Step Addition (+)' : 'Step-by-Step Subtraction (−)';
+      document.querySelectorAll('.as-mode-btn').forEach(b => {
+        const active = b.dataset.asMode === addSubModalMode;
+        b.className = active
+          ? `as-mode-btn px-2.5 py-1 rounded-lg font-semibold ${isAdd ? 'bg-emerald-600' : 'bg-rose-600'} text-white cursor-pointer`
+          : 'as-mode-btn px-2.5 py-1 rounded-lg font-medium border border-slate-300 dark:border-slate-700 cursor-pointer';
+      });
+      const saveBtn = document.getElementById('btnSaveAddSub');
+      if (saveBtn) saveBtn.className = `px-4 py-1.5 rounded-lg text-xs font-semibold ${isAdd ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'} text-white cursor-pointer`;
+      const calc = computeAddSubSteps(addSubModalMode, document.getElementById('asInputA').value, document.getElementById('asInputB').value);
+      document.getElementById('asLivePreview').innerHTML = calc.valid
+        ? `<div class="flex flex-wrap justify-between gap-2 font-bold ${isAdd ? 'text-emerald-800 dark:text-emerald-300' : 'text-rose-800 dark:text-rose-300'}"><span>Result: ${escapeHtml(calc.resultDisplay)}</span><span>${calc.steps.length} steps</span></div>`
+        : `<div class="text-rose-600">${escapeHtml(calc.error)}</div>`;
+    }
+    function openAddSubModal(mode, targetOrOp) {
+      const isEdit = mode === 'edit';
+      addSubModalCtx = isEdit ? { mode: 'edit', item: targetOrOp } : { mode: 'create' };
+      const initialOp = isEdit ? (targetOrOp.op || 'add') : (targetOrOp === 'sub' ? 'sub' : 'add');
+      document.getElementById('asInputA').value = isEdit ? targetOrOp.a : (initialOp === 'sub' ? '502.3' : '248.7');
+      document.getElementById('asInputB').value = isEdit ? targetOrOp.b : (initialOp === 'sub' ? '168.75' : '36.45');
+      document.getElementById('btnDeleteAddSub').classList.toggle('hidden', !isEdit);
+      setAddSubMode(initialOp);
+      showModal('addSubModal');
     }
 
     function setMultMode(mode) {
@@ -1933,8 +2748,7 @@
           ? 'lcd-mode-btn px-2.5 py-1 rounded-lg font-semibold bg-indigo-600 text-white cursor-pointer'
           : 'lcd-mode-btn px-2.5 py-1 rounded-lg font-medium border border-slate-300 dark:border-slate-700 cursor-pointer';
       });
-      const lbl = document.getElementById('lcdInputLabel');
-      const inp = document.getElementById('lcdInputValues');
+      const lbl = document.getElementById('lcdInputLabel'), inp = document.getElementById('lcdInputValues');
       if (lbl) lbl.textContent = lcdModalMode === 'denom' ? 'Fractions or Denominators (e.g. 3/4, 5/6)' : 'Integers (2–6 numbers, e.g. 12, 18)';
       if (inp && !inp.value.trim()) inp.value = lcdModalMode === 'denom' ? '3/4, 5/6' : '12, 18';
       const calc = computeLcdSteps(lcdModalMode, inp ? inp.value : '');
@@ -1951,14 +2765,50 @@
       showModal('lcdModal');
     }
 
+    function updateDec10Preview() {
+      const isMul = dec10ModalOp === 'mul';
+      document.getElementById('dec10ModalTitle').textContent = isMul ? 'Decimals × 10, 100, 1000' : 'Decimals ÷ 10, 100, 1000';
+      document.querySelectorAll('.d10-op-btn').forEach(b => {
+        const active = b.dataset.d10Op === dec10ModalOp;
+        b.className = active
+          ? `d10-op-btn px-2.5 py-1 rounded-lg font-semibold ${isMul ? 'bg-orange-500' : 'bg-fuchsia-600'} text-white cursor-pointer`
+          : 'd10-op-btn px-2.5 py-1 rounded-lg font-medium border border-slate-300 dark:border-slate-700 cursor-pointer';
+      });
+      document.querySelectorAll('.d10-pow-btn').forEach(b => {
+        const active = Number(b.dataset.d10Pow) === dec10ModalPow;
+        b.className = active
+          ? `d10-pow-btn px-2 py-2 rounded-xl text-xs font-bold ${isMul ? 'bg-orange-500 border-orange-500' : 'bg-fuchsia-600 border-fuchsia-600'} text-white border cursor-pointer`
+          : 'd10-pow-btn px-2 py-2 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 cursor-pointer';
+      });
+      const saveBtn = document.getElementById('btnSaveDec10');
+      if (saveBtn) saveBtn.className = `px-4 py-1.5 rounded-lg text-xs font-semibold ${isMul ? 'bg-orange-500 hover:bg-orange-600' : 'bg-fuchsia-600 hover:bg-fuchsia-700'} text-white cursor-pointer`;
+      const calc = computeDec10Steps(dec10ModalOp, document.getElementById('dec10InputNum').value, dec10ModalPow);
+      document.getElementById('dec10LivePreview').innerHTML = calc.valid
+        ? `<div class="flex flex-wrap justify-between gap-2 font-bold ${isMul ? 'text-orange-800 dark:text-orange-300' : 'text-fuchsia-800 dark:text-fuchsia-300'}"><span>${escapeHtml(calc.numDisplay)} ${calc.opSym} ${calc.power} = ${escapeHtml(calc.resultDisplay)}</span><span>${calc.zeros} hop${calc.zeros > 1 ? 's' : ''} ${calc.dirLabel}</span></div>`
+        : `<div class="text-rose-600">${escapeHtml(calc.error)}</div>`;
+    }
+    function openDec10Modal(mode, targetOrOp) {
+      const isEdit = mode === 'edit';
+      dec10ModalCtx = isEdit ? { mode: 'edit', item: targetOrOp } : { mode: 'create' };
+      dec10ModalOp = isEdit ? (targetOrOp.op === 'div' ? 'div' : 'mul') : (targetOrOp === 'div' ? 'div' : 'mul');
+      dec10ModalPow = isEdit ? (Number(targetOrOp.power) || 100) : (dec10ModalOp === 'div' ? 1000 : 100);
+      document.getElementById('dec10InputNum').value = isEdit ? (targetOrOp.num ?? '3.45') : (dec10ModalOp === 'div' ? '45.6' : '3.45');
+      document.getElementById('btnDeleteDec10').classList.toggle('hidden', !isEdit);
+      updateDec10Preview();
+      showModal('dec10Modal');
+    }
+
     function selectTool(t) {
       if (t === 'longdiv' || t === 'quickdiv') openDivModal('create', t);
+      else if (t === 'add' || t === 'sub') openAddSubModal('create', t);
       else if (t === 'multiply') openMultModal('create');
       else if (t === 'quickmult') openQuickMultModal('create');
       else if (t === 'fraction') openFracModal('create');
       else if (t === 'lcm' || t === 'gcd') openLcmGcdModal('create', t);
       else if (t === 'percent') openPercentModal('create');
       else if (t === 'lcd') openLcdModal('create');
+      else if (t === 'decmul10') openDec10Modal('create', 'mul');
+      else if (t === 'decdiv10') openDec10Modal('create', 'div');
       else {
         appState.wb.tool = t;
         document.querySelectorAll('.wb-tool-btn').forEach(tb => {
@@ -2095,7 +2945,6 @@
       ctx = canvas ? canvas.getContext('2d') : null;
       overlaysEl = document.getElementById('wbOverlays');
 
-      // Single reliable bubble-phase delegation for [data-wb-tool]
       document.addEventListener('click', (e) => {
         const toolBtn = e.target.closest('[data-wb-tool]');
         if (toolBtn) { selectTool(toolBtn.dataset.wbTool); return; }
@@ -2109,22 +2958,22 @@
           if (act === 'min') appState.panelState[k].minimized = true;
           if (act === 'max') appState.panelState[k].maximized = !appState.panelState[k].maximized;
           if (act === 'close') appState.panelState[k].open = false;
-          applyLayout();
-          return;
+          applyLayout(); return;
         }
 
         const symBtn = e.target.closest('.wb-sym-btn');
         if (symBtn) {
           const wrap = document.getElementById('wbCanvasWrap');
-          appState.wb.items.push({ id: 'sym-' + Date.now(), kind: 'text', x: 80, y: (wrap?.scrollTop || 0) + 80, text: symBtn.dataset.sym });
-          renderBoard(); syncRoomState();
-          return;
+          appState.wb.items.push({ id: 'sym-' + Date.now(), kind: 'text', isSymbol: true, fontSize: 28, width: 140, height: 84, x: 80, y: (wrap?.scrollTop || 0) + 80, text: symBtn.dataset.sym });
+          renderBoard(); syncRoomState(); return;
         }
 
         const presetBtn = e.target.closest('[data-preset]');
         if (presetBtn) {
           const p = presetBtn.dataset.preset;
           const yBase = (document.getElementById('wbCanvasWrap')?.scrollTop || 0) + 50;
+          if (p === 'add-dec') appState.wb.items.push({ id: 'add-' + Date.now(), kind: 'addsub', op: 'add', x: 64, y: yBase, a: '248.7', b: '36.45', stepIndex: 1 });
+          if (p === 'sub-dec') appState.wb.items.push({ id: 'sub-' + Date.now(), kind: 'addsub', op: 'sub', x: 64, y: yBase, a: '502.3', b: '168.75', stepIndex: 1 });
           if (p === 'div-dec') appState.wb.items.push({ id: 'ld-' + Date.now(), kind: 'longdiv', x: 64, y: yBase, divisor: '0.4', dividend: '58.6', endingMode: 'dec', stepIndex: 1 });
           if (p === 'div-int') appState.wb.items.push({ id: 'qd-' + Date.now(), kind: 'quickdiv', x: 64, y: yBase, divisor: '4', dividend: '586', endingMode: 'dec', stepIndex: 1, quotientPos: 'top' });
           if (p === 'mul-dec') appState.wb.items.push({ id: 'mul-' + Date.now(), kind: 'multiply', x: 64, y: yBase, multiplicand: '12.5', multiplier: '0.4', displayMode: 'standard', showDecimalShift: true, stepIndex: 1 });
@@ -2135,12 +2984,12 @@
           if (p === 'pct-what') appState.wb.items.push({ id: 'pct-' + Date.now(), kind: 'percent', x: 64, y: yBase, mode: 'whatpct', dir: 'inc', a: '60', b: '150', stepIndex: 1 });
           if (p === 'lcd-int') appState.wb.items.push({ id: 'lcd-' + Date.now(), kind: 'lcd', x: 64, y: yBase, mode: 'divisor', valuesText: '12, 18', stepIndex: 1 });
           if (p === 'lcd-frac') appState.wb.items.push({ id: 'lcd-' + Date.now(), kind: 'lcd', x: 64, y: yBase, mode: 'denom', valuesText: '3/4, 5/6', stepIndex: 1 });
-          renderBoard(); syncRoomState(); showToast('Added preset.');
-          return;
+          if (p === 'decmul-100') appState.wb.items.push({ id: 'd10m-' + Date.now(), kind: 'dec10', op: 'mul', x: 64, y: yBase, num: '3.45', power: 100, stepIndex: 1 });
+          if (p === 'decdiv-1000') appState.wb.items.push({ id: 'd10d-' + Date.now(), kind: 'dec10', op: 'div', x: 64, y: yBase, num: '45.6', power: 1000, stepIndex: 1 });
+          renderBoard(); syncRoomState(); showToast('Added preset.'); return;
         }
       });
 
-      // Header layout buttons
       safeOn('btnSideBySide', 'click', () => { appState.docSplit = 'side'; applyLayout(); });
       safeOn('btnStacked', 'click', () => { appState.docSplit = 'stack'; applyLayout(); });
       safeOn('btnWbOff', 'click', () => { appState.wbMode = 'off'; applyLayout(); });
@@ -2152,74 +3001,82 @@
       safeOn('btnLaunchBookA', 'click', () => { appState.panelState.A.open = true; appState.panelState.A.minimized = false; appState.wbMode = 'beside'; applyLayout(); });
       safeOn('btnLaunchBookB', 'click', () => { appState.panelState.B.open = true; appState.panelState.B.minimized = false; appState.wbMode = 'beside'; applyLayout(); });
       safeOn('btnLaunchWb', 'click', () => { appState.wbMode = 'full'; applyLayout(); });
-      safeOn('btnResetSplit', 'click', () => {
-        appState.panelState.A.maximized = false; appState.panelState.B.maximized = false;
-        document.getElementById('panelA').style.flex = '1 1 0%';
-        document.getElementById('panelB').style.flex = '1 1 0%';
-        document.getElementById('workspace').style.flex = '1 1 0%';
-        document.getElementById('wbSection').style.flex = '1.35 1 0%';
-        applyLayout();
-      });
+      safeOn('btnResetSplit', 'click', () => { document.getElementById('panelA').style.flex = '1 1 0%'; document.getElementById('panelB').style.flex = '1 1 0%'; document.getElementById('workspace').style.flex = '1 1 0%'; document.getElementById('wbSection').style.flex = '1.35 1 0%'; requestAnimationFrame(resizeCanvas); });
+      safeOn('btnSyncScroll', 'click', () => { appState.syncScroll = !appState.syncScroll; document.getElementById('syncDot').className = appState.syncScroll ? 'w-2 h-2 rounded-full bg-indigo-500' : 'w-2 h-2 rounded-full bg-slate-400'; showToast(appState.syncScroll ? 'Scroll sync ON' : 'Scroll sync OFF'); });
       safeOn('btnThemeToggle', 'click', () => { document.documentElement.classList.toggle('dark'); renderBoard(); });
-      safeOn('btnSyncScroll', 'click', () => {
-        appState.syncScroll = !appState.syncScroll;
-        document.getElementById('syncDot').className = appState.syncScroll ? 'w-2 h-2 rounded-full bg-indigo-500' : 'w-2 h-2 rounded-full bg-slate-400';
-        showToast(appState.syncScroll ? 'Sync scroll ON.' : 'Sync scroll OFF.');
-      });
 
-      // Whiteboard toolbar buttons
-      safeOn('btnAddResponseBox', 'click', () => {
-        const wrap = document.getElementById('wbCanvasWrap');
-        appState.wb.items.push({ id: 'box-' + Date.now(), kind: 'box', x: 90, y: (wrap?.scrollTop || 0) + 90, text: 'Student Answer:' });
-        renderBoard(); syncRoomState();
-      });
-      safeOn('btnToggleBookDrawer', 'click', () => document.getElementById('wbBookDrawer').classList.toggle('hidden'));
-      safeOn('btnCloseBookDrawer', 'click', () => document.getElementById('wbBookDrawer').classList.add('hidden'));
+      safeOn('btnToggleBookDrawer', 'click', () => { document.getElementById('wbBookDrawer').classList.toggle('hidden'); requestAnimationFrame(resizeCanvas); });
+      safeOn('btnCloseBookDrawer', 'click', () => { document.getElementById('wbBookDrawer').classList.add('hidden'); requestAnimationFrame(resizeCanvas); });
+      safeOn('btnToggleParticipants', 'click', () => { renderParticipants(); document.getElementById('participantsDrawer').classList.toggle('hidden'); requestAnimationFrame(resizeCanvas); });
+      safeOn('btnCloseParticipants', 'click', () => { document.getElementById('participantsDrawer').classList.add('hidden'); requestAnimationFrame(resizeCanvas); });
+
       safeOn('btnCaptureA', 'click', () => sendBookSnippet('A'));
       safeOn('btnCaptureB', 'click', () => sendBookSnippet('B'));
-      safeOn('btnUndo', 'click', () => { if (!appState.wb.undoStack.length) return; appState.wb.redoStack.push(JSON.stringify(appState.wb.strokes)); appState.wb.strokes = JSON.parse(appState.wb.undoStack.pop()); renderBoard(); syncRoomState(); });
-      safeOn('btnRedo', 'click', () => { if (!appState.wb.redoStack.length) return; appState.wb.undoStack.push(JSON.stringify(appState.wb.strokes)); appState.wb.strokes = JSON.parse(appState.wb.redoStack.pop()); renderBoard(); syncRoomState(); });
-      safeOn('btnClearBoard', 'click', () => { Object.keys(autoPlayTimers).forEach(clearAutoPlay); appState.wb.undoStack.push(JSON.stringify(appState.wb.strokes)); appState.wb.strokes = []; appState.wb.items = []; renderBoard(); syncRoomState(); showToast('Erased board.'); });
-      safeOn('btnSaveBoard', 'click', async () => { await syncRoomState(); showToast('Saved board state.'); });
-      safeOn('btnExportWbPng', 'click', () => { const a = document.createElement('a'); a.download = 'dualview-whiteboard.png'; a.href = canvas.toDataURL('image/png'); a.click(); showToast('Exported PNG.'); });
-      safeOn('btnToggleParticipants', 'click', () => { document.getElementById('participantsDrawer').classList.toggle('hidden'); renderParticipants(); });
-      safeOn('btnCloseParticipants', 'click', () => document.getElementById('participantsDrawer').classList.add('hidden'));
+      ['A', 'B'].forEach(k => {
+        safeOn(`fileInput${k}`, 'change', (e) => loadFileIntoPanel(e.target.files[0], k));
+        safeOn(`wbDrawerFile${k}`, 'change', (e) => loadFileIntoPanel(e.target.files[0], k));
+        safeOn(`prevPage${k}`, 'click', () => { const st = appState.panelState[k]; if (st.page > 1) { st.page--; renderPdfPage(k); document.getElementById(`pageInfo${k}`).textContent = `${st.page} / ${st.totalPages}`; } });
+        safeOn(`nextPage${k}`, 'click', () => { const st = appState.panelState[k]; if (st.page < st.totalPages) { st.page++; renderPdfPage(k); document.getElementById(`pageInfo${k}`).textContent = `${st.page} / ${st.totalPages}`; } });
+        safeOn(`zoomOut${k}`, 'click', () => { const st = appState.panelState[k]; st.zoom = Math.max(0.5, st.zoom - 0.1); document.getElementById(`zoomLabel${k}`).textContent = `${Math.round(st.zoom * 100)}%`; if (st.pdfDoc) renderPdfPage(k); });
+        safeOn(`zoomIn${k}`, 'click', () => { const st = appState.panelState[k]; st.zoom = Math.min(2.5, st.zoom + 0.1); document.getElementById(`zoomLabel${k}`).textContent = `${Math.round(st.zoom * 100)}%`; if (st.pdfDoc) renderPdfPage(k); });
+        const dz = document.getElementById(`dropZone${k}`);
+        if (dz) {
+          dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('ring-2', 'ring-indigo-500'); });
+          dz.addEventListener('dragleave', () => dz.classList.remove('ring-2', 'ring-indigo-500'));
+          dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('ring-2', 'ring-indigo-500'); if (e.dataTransfer.files[0]) loadFileIntoPanel(e.dataTransfer.files[0], k); });
+        }
+      });
 
-      // Canvas pointer drawing
+      const dzA = document.getElementById('dropZoneA'), dzB = document.getElementById('dropZoneB');
+      let syncing = false;
+      if (dzA && dzB) {
+        dzA.addEventListener('scroll', () => { if (!appState.syncScroll || syncing) return; syncing = true; dzB.scrollTop = (dzA.scrollTop / (dzA.scrollHeight - dzA.clientHeight || 1)) * (dzB.scrollHeight - dzB.clientHeight); setTimeout(() => syncing = false, 20); });
+        dzB.addEventListener('scroll', () => { if (!appState.syncScroll || syncing) return; syncing = true; dzA.scrollTop = (dzB.scrollTop / (dzB.scrollHeight - dzB.clientHeight || 1)) * (dzA.scrollHeight - dzA.clientHeight); setTimeout(() => syncing = false, 20); });
+      }
+
       if (canvas) {
+        const getPos = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
         canvas.addEventListener('pointerdown', (e) => {
-          const r = canvas.getBoundingClientRect(), pt = { x: e.clientX - r.left, y: e.clientY - r.top };
-          if (appState.wb.tool === 'eraser') {
-            appState.wb.undoStack.push(JSON.stringify(appState.wb.strokes));
-            appState.wb.strokes = appState.wb.strokes.filter(s => !s.points.some(p => Math.hypot(p.x - pt.x, p.y - pt.y) < 18));
-            renderBoard(); syncRoomState(); return;
-          }
+          const pos = getPos(e);
           if (appState.wb.tool === 'text' || appState.wb.tool === 'math') {
-            appState.wb.items.push({ id: 'txt-' + Date.now(), kind: appState.wb.tool, x: pt.x, y: pt.y, text: appState.wb.tool === 'math' ? '\\frac{58.6}{0.4} = 146.5' : 'Note...' });
+            appState.wb.items.push({ id: 'it-' + Date.now(), kind: appState.wb.tool, x: pos.x, y: pos.y, text: appState.wb.tool === 'math' ? '\\frac{3}{4}+\\frac{5}{6}' : 'Note...' });
             renderBoard(); syncRoomState(); return;
           }
+          appState.wb.undoStack.push(JSON.stringify(appState.wb.strokes));
+          appState.wb.redoStack = [];
           appState.wb.isDrawing = true;
-          appState.wb.currentStroke = { points: [pt], color: appState.wb.color, size: appState.wb.size };
-          try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+          const isEraser = appState.wb.tool === 'eraser';
+          appState.wb.currentStroke = { color: isEraser ? (document.documentElement.classList.contains('dark') ? '#020617' : '#ffffff') : appState.wb.color, size: isEraser ? 18 : appState.wb.size, points: [pos] };
+          appState.wb.strokes.push(appState.wb.currentStroke);
         });
         canvas.addEventListener('pointermove', (e) => {
           if (!appState.wb.isDrawing || !appState.wb.currentStroke) return;
-          const r = canvas.getBoundingClientRect(), pt = { x: e.clientX - r.left, y: e.clientY - r.top };
-          const pts = appState.wb.currentStroke.points, prev = pts[pts.length - 1]; pts.push(pt);
-          ctx.save(); ctx.beginPath(); ctx.strokeStyle = document.documentElement.classList.contains('dark') ? '#e2e8f0' : '#0f172a'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-          ctx.moveTo(prev.x, prev.y); ctx.lineTo(pt.x, pt.y); ctx.stroke(); ctx.restore();
+          appState.wb.currentStroke.points.push(getPos(e));
+          renderBoard();
         });
-        const stopDraw = () => {
+        window.addEventListener('pointerup', () => {
           if (!appState.wb.isDrawing) return;
-          appState.wb.isDrawing = false;
-          if (appState.wb.currentStroke?.points.length > 1) { appState.wb.undoStack.push(JSON.stringify(appState.wb.strokes)); appState.wb.strokes.push(appState.wb.currentStroke); syncRoomState(); }
-          appState.wb.currentStroke = null;
-        };
-        canvas.addEventListener('pointerup', stopDraw);
-        canvas.addEventListener('pointercancel', stopDraw);
+          appState.wb.isDrawing = false; appState.wb.currentStroke = null; syncRoomState();
+        });
       }
 
-      // Modal listeners
+      safeOn('btnAddResponseBox', 'click', () => { const wrap = document.getElementById('wbCanvasWrap'); appState.wb.items.push({ id: 'box-' + Date.now(), kind: 'box', x: 90, y: (wrap?.scrollTop || 0) + 90, text: 'Type student response...' }); renderBoard(); syncRoomState(); });
+      const btnSzDown = document.getElementById('btnTextSizeDown');
+      const btnSzUp = document.getElementById('btnTextSizeUp');
+      if (btnSzDown) {
+        btnSzDown.addEventListener('mousedown', (e) => e.preventDefault());
+        btnSzDown.addEventListener('click', () => adjustSelectedTextSize(-2));
+      }
+      if (btnSzUp) {
+        btnSzUp.addEventListener('mousedown', (e) => e.preventDefault());
+        btnSzUp.addEventListener('click', () => adjustSelectedTextSize(2));
+      }
+      safeOn('btnUndo', 'click', () => { if (!appState.wb.undoStack.length) return; appState.wb.redoStack.push(JSON.stringify(appState.wb.strokes)); appState.wb.strokes = JSON.parse(appState.wb.undoStack.pop()); renderBoard(); syncRoomState(); });
+      safeOn('btnRedo', 'click', () => { if (!appState.wb.redoStack.length) return; appState.wb.undoStack.push(JSON.stringify(appState.wb.strokes)); appState.wb.strokes = JSON.parse(appState.wb.redoStack.pop()); renderBoard(); syncRoomState(); });
+      safeOn('btnClearBoard', 'click', () => { Object.keys(autoPlayTimers).forEach(clearAutoPlay); appState.wb.strokes = []; appState.wb.items = []; renderBoard(); syncRoomState(); showToast('Board cleared.'); });
+      safeOn('btnSaveBoard', 'click', () => { try { localStorage.setItem('dualview_wb_saved', JSON.stringify({ strokes: appState.wb.strokes, items: appState.wb.items })); showToast('Saved board locally.'); } catch (e) { showToast('Save failed.'); } });
+      safeOn('btnExportWbPng', 'click', () => { const a = document.createElement('a'); a.download = 'dualview-whiteboard.png'; a.href = canvas.toDataURL('image/png'); a.click(); showToast('Exported PNG.'); });
+
       document.querySelectorAll('.div-end-btn').forEach(b => b.addEventListener('click', () => setDivEnd(b.dataset.divEnd)));
       safeOn('divInputDivisor', 'input', () => setDivEnd(divModalEnd));
       safeOn('divInputDividend', 'input', () => setDivEnd(divModalEnd));
@@ -2227,12 +3084,27 @@
       safeOn('btnCancelDiv', 'click', closeAllMathModals);
       safeOn('btnDeleteDiv', 'click', () => { if (divModalCtx?.mode === 'edit') removeBoardItem(divModalCtx.item.id); closeAllMathModals(); });
       safeOn('btnSaveDiv', 'click', () => {
-        const divisor = document.getElementById('divInputDivisor').value.trim(), dividend = document.getElementById('divInputDividend').value.trim();
-        const calc = computeDivision(divisor, dividend, divModalEnd);
-        if (!calc.valid) { showToast('Enter valid non-zero numbers.'); return; }
-        if (divModalCtx?.mode === 'edit') Object.assign(divModalCtx.item, { divisor, dividend, endingMode: divModalEnd, stepIndex: Math.max(1, calc.steps.length) });
-        else appState.wb.items.push({ id: `${divModalCtx.kind}-${Date.now()}`, kind: divModalCtx.kind, x: 72, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 60, divisor, dividend, endingMode: divModalEnd, stepIndex: 1, quotientPos: 'top' });
+        const d = document.getElementById('divInputDivisor').value.trim(), n = document.getElementById('divInputDividend').value.trim();
+        const calc = computeDivision(d, n, divModalEnd);
+        if (!calc.valid) { showToast('Invalid divisor/dividend.'); return; }
+        if (divModalCtx?.mode === 'edit') Object.assign(divModalCtx.item, { divisor: d, dividend: n, endingMode: divModalEnd, stepIndex: Math.max(1, calc.steps.length) });
+        else appState.wb.items.push({ id: 'div-' + Date.now(), kind: divModalCtx.kind, x: 72, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 60, divisor: d, dividend: n, endingMode: divModalEnd, stepIndex: 1, quotientPos: 'top' });
         renderBoard(); syncRoomState(); closeAllMathModals(); showToast('Placed division card.');
+      });
+
+      document.querySelectorAll('.as-mode-btn').forEach(b => b.addEventListener('click', () => setAddSubMode(b.dataset.asMode)));
+      safeOn('asInputA', 'input', () => setAddSubMode(addSubModalMode));
+      safeOn('asInputB', 'input', () => setAddSubMode(addSubModalMode));
+      safeOn('btnCloseAddSubModal', 'click', closeAllMathModals);
+      safeOn('btnCancelAddSub', 'click', closeAllMathModals);
+      safeOn('btnDeleteAddSub', 'click', () => { if (addSubModalCtx?.mode === 'edit') removeBoardItem(addSubModalCtx.item.id); closeAllMathModals(); });
+      safeOn('btnSaveAddSub', 'click', () => {
+        const a = document.getElementById('asInputA').value.trim(), b = document.getElementById('asInputB').value.trim();
+        const calc = computeAddSubSteps(addSubModalMode, a, b);
+        if (!calc.valid) { showToast(calc.error); return; }
+        if (addSubModalCtx?.mode === 'edit') Object.assign(addSubModalCtx.item, { op: addSubModalMode, a, b, stepIndex: Math.max(1, calc.steps.length) });
+        else appState.wb.items.push({ id: `${addSubModalMode}-${Date.now()}`, kind: 'addsub', op: addSubModalMode, x: 72, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 70, a, b, stepIndex: 1 });
+        renderBoard(); syncRoomState(); closeAllMathModals(); showToast(`Placed ${addSubModalMode === 'add' ? 'Addition' : 'Subtraction'} card.`);
       });
 
       document.querySelectorAll('.mult-mode-btn').forEach(b => b.addEventListener('click', () => setMultMode(b.dataset.multMode)));
@@ -2244,9 +3116,9 @@
       safeOn('btnSaveMult', 'click', () => {
         const a = document.getElementById('multInputA').value.trim(), b = document.getElementById('multInputB').value.trim();
         const calc = computeMultiplication(a, b);
-        if (!calc.valid) { showToast('Enter valid numbers.'); return; }
-        if (multModalCtx?.mode === 'edit') Object.assign(multModalCtx.item, { multiplicand: a, multiplier: b, displayMode: multModalMode, stepIndex: Math.max(1, calc.partialRows.length + 1) });
-        else appState.wb.items.push({ id: 'mult-' + Date.now(), kind: 'multiply', x: 72, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 80, multiplicand: a, multiplier: b, displayMode: multModalMode, showDecimalShift: true, stepIndex: 1 });
+        if (!calc.valid) { showToast('Invalid numbers.'); return; }
+        if (multModalCtx?.mode === 'edit') Object.assign(multModalCtx.item, { multiplicand: a, multiplier: b, displayMode: multModalMode, stepIndex: calc.partialRows.length + 1 });
+        else appState.wb.items.push({ id: 'mult-' + Date.now(), kind: 'multiply', x: 72, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 60, multiplicand: a, multiplier: b, displayMode: multModalMode, showDecimalShift: true, stepIndex: 1 });
         renderBoard(); syncRoomState(); closeAllMathModals(); showToast('Placed multiplication card.');
       });
 
@@ -2258,9 +3130,9 @@
       safeOn('btnSaveQuickMult', 'click', () => {
         const a = document.getElementById('qmultInputA').value.trim(), b = document.getElementById('qmultInputB').value.trim();
         const calc = computeQuickMultiplication(a, b);
-        if (!calc.valid) { showToast('Enter valid numbers.'); return; }
+        if (!calc.valid) { showToast('Invalid numbers.'); return; }
         if (qmultModalCtx?.mode === 'edit') Object.assign(qmultModalCtx.item, { a, b, stepIndex: Math.max(1, calc.steps.length) });
-        else appState.wb.items.push({ id: 'qmult-' + Date.now(), kind: 'quickmult', x: 84, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 80, a, b, stepIndex: 1 });
+        else appState.wb.items.push({ id: 'qmult-' + Date.now(), kind: 'quickmult', x: 80, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 70, a, b, stepIndex: 1 });
         renderBoard(); syncRoomState(); closeAllMathModals(); showToast('Placed Quick × card.');
       });
 
@@ -2275,8 +3147,8 @@
         const calc = computeFractionSteps(fracModalOp, a, b);
         if (!calc.valid) { showToast(calc.summary); return; }
         if (fracModalCtx?.mode === 'edit') Object.assign(fracModalCtx.item, { op: fracModalOp, a, b, stepIndex: Math.max(1, calc.steps.length) });
-        else appState.wb.items.push({ id: 'frac-' + Date.now(), kind: 'fraction', x: 96, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 90, op: fracModalOp, a, b, stepIndex: 1 });
-        renderBoard(); syncRoomState(); closeAllMathModals(); showToast('Placed Fraction card.');
+        else appState.wb.items.push({ id: 'frac-' + Date.now(), kind: 'fraction', x: 90, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 80, op: fracModalOp, a, b, stepIndex: 1 });
+        renderBoard(); syncRoomState(); closeAllMathModals(); showToast('Placed fraction card.');
       });
 
       document.querySelectorAll('.lg-mode-btn').forEach(b => b.addEventListener('click', () => setLcmGcdMode(b.dataset.lgMode)));
@@ -2288,8 +3160,8 @@
         const numbersText = document.getElementById('lcmGcdInputNums').value.trim();
         const calc = computeLcmGcd(numbersText);
         if (!calc.valid) { showToast(calc.error); return; }
-        if (lcmGcdModalCtx?.mode === 'edit') Object.assign(lcmGcdModalCtx.item, { numbersText, mode: lcmGcdModalMode, stepIndex: Math.max(1, calc.steps.length) });
-        else appState.wb.items.push({ id: 'lg-' + Date.now(), kind: 'lcmgcd', x: 104, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 90, mode: lcmGcdModalMode, view: 'steps', numbersText, stepIndex: 1 });
+        if (lcmGcdModalCtx?.mode === 'edit') Object.assign(lcmGcdModalCtx.item, { mode: lcmGcdModalMode, numbersText, stepIndex: Math.max(1, calc.steps.length) });
+        else appState.wb.items.push({ id: 'lg-' + Date.now(), kind: 'lcmgcd', x: 100, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 80, mode: lcmGcdModalMode, view: 'steps', numbersText, stepIndex: 1 });
         renderBoard(); syncRoomState(); closeAllMathModals(); showToast('Placed LCM & GCD card.');
       });
 
@@ -2305,7 +3177,7 @@
         const calc = computePercentageSteps({ mode: percentModalMode, dir: percentModalDir, a, b });
         if (!calc.valid) { showToast(calc.error); return; }
         if (percentModalCtx?.mode === 'edit') Object.assign(percentModalCtx.item, { mode: percentModalMode, dir: percentModalDir, a, b, stepIndex: Math.max(1, calc.steps.length) });
-        else appState.wb.items.push({ id: 'pct-' + Date.now(), kind: 'percent', x: 112, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 90, mode: percentModalMode, dir: percentModalDir, a, b, stepIndex: 1 });
+        else appState.wb.items.push({ id: 'pct-' + Date.now(), kind: 'percent', x: 110, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 85, mode: percentModalMode, dir: percentModalDir, a, b, stepIndex: 1 });
         renderBoard(); syncRoomState(); closeAllMathModals(); showToast('Placed Percentage card.');
       });
 
@@ -2323,81 +3195,61 @@
         renderBoard(); syncRoomState(); closeAllMathModals(); showToast('Placed LCD card.');
       });
 
+      document.querySelectorAll('.d10-op-btn').forEach(b => b.addEventListener('click', () => { dec10ModalOp = b.dataset.d10Op; updateDec10Preview(); }));
+      document.querySelectorAll('.d10-pow-btn').forEach(b => b.addEventListener('click', () => { dec10ModalPow = Number(b.dataset.d10Pow); updateDec10Preview(); }));
+      safeOn('dec10InputNum', 'input', updateDec10Preview);
+      safeOn('btnCloseDec10Modal', 'click', closeAllMathModals);
+      safeOn('btnCancelDec10', 'click', closeAllMathModals);
+      safeOn('btnDeleteDec10', 'click', () => { if (dec10ModalCtx?.mode === 'edit') removeBoardItem(dec10ModalCtx.item.id); closeAllMathModals(); });
+      safeOn('btnSaveDec10', 'click', () => {
+        const num = document.getElementById('dec10InputNum').value.trim();
+        const calc = computeDec10Steps(dec10ModalOp, num, dec10ModalPow);
+        if (!calc.valid) { showToast(calc.error); return; }
+        if (dec10ModalCtx?.mode === 'edit') Object.assign(dec10ModalCtx.item, { op: dec10ModalOp, num, power: dec10ModalPow, stepIndex: Math.max(1, calc.steps.length) });
+        else appState.wb.items.push({ id: 'dec10-' + Date.now(), kind: 'dec10', op: dec10ModalOp, x: 100, y: (document.getElementById('wbCanvasWrap').scrollTop || 0) + 90, num, power: dec10ModalPow, stepIndex: 1 });
+        renderBoard(); syncRoomState(); closeAllMathModals(); showToast(`Placed Decimal ${dec10ModalOp === 'mul' ? '×' : '÷'} ${dec10ModalPow} card.`);
+      });
+
       safeOn('btnRoomModal', 'click', () => showModal('roomModal'));
       safeOn('btnCloseRoomModal', 'click', closeAllMathModals);
-      safeOn('btnCopySql', 'click', () => {
-        const ta = document.createElement('textarea');
-        ta.value = "create table if not exists wb_state (room_code text primary key, payload jsonb not null default '{}'::jsonb, updated_at timestamptz default now());";
-        document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} document.body.removeChild(ta);
-        showToast('Copied SQL setup.');
-      });
-      safeOn('btnDisconnectRoom', 'click', () => { appState.supabaseClient = null; document.getElementById('roomBadge').textContent = 'LOCAL'; closeAllMathModals(); showToast('Local mode.'); });
-      safeOn('btnConnectRoom', 'click', async () => {
+      safeOn('btnDisconnectRoom', 'click', () => { appState.supabaseClient = null; document.getElementById('roomBadge').textContent = 'LOCAL'; closeAllMathModals(); showToast('Switched to local mode.'); });
+      safeOn('btnConnectRoom', 'click', () => {
+        const url = document.getElementById('supabaseUrlInput').value.trim(), key = document.getElementById('supabaseKeyInput').value.trim();
         appState.roomCode = document.getElementById('roomCodeInput').value.trim() || 'math-lab-01';
         appState.displayName = document.getElementById('displayNameInput').value.trim() || 'Teacher';
-        appState.participants = [{ name: `${appState.displayName} (You)`, role: appState.role, online: true }];
-        const url = document.getElementById('supabaseUrlInput').value.trim(), key = document.getElementById('supabaseKeyInput').value.trim();
         if (url && key && window.supabase) {
-          try {
-            appState.supabaseClient = window.supabase.createClient(url, key);
-            const { data } = await appState.supabaseClient.from('wb_state').select('payload').eq('room_code', appState.roomCode).maybeSingle();
-            if (data?.payload) { if (Array.isArray(data.payload.strokes)) appState.wb.strokes = data.payload.strokes; if (Array.isArray(data.payload.items)) appState.wb.items = data.payload.items; renderBoard(); }
-            await syncRoomState(); document.getElementById('roomBadge').textContent = appState.roomCode; showToast('Connected to Supabase room.');
-          } catch (e) { showToast('Supabase fallback: Local room.'); }
-        } else { document.getElementById('roomBadge').textContent = appState.roomCode; showToast('Room updated locally.'); }
+          appState.supabaseClient = window.supabase.createClient(url, key);
+          document.getElementById('roomBadge').textContent = appState.roomCode.toUpperCase();
+          showToast('Connected to Supabase room.');
+        } else showToast('Enter URL & Key for cloud sync.');
         closeAllMathModals();
       });
+      safeOn('btnCopySql', 'click', () => {
+        const sql = `create table if not exists wb_state (room_code text primary key, payload jsonb, updated_at timestamptz default now());`;
+        if (navigator.clipboard) navigator.clipboard.writeText(sql).then(() => showToast('SQL copied!'));
+      });
 
-      // Resizers
-      function attachResizer(resizerEl, getAxis, onDelta) {
-        if (!resizerEl) return;
-        resizerEl.addEventListener('pointerdown', (e) => {
-          e.preventDefault(); const axis = getAxis(); let last = axis === 'y' ? e.clientY : e.clientX;
-          resizerEl.classList.add('resizer-active'); try { resizerEl.setPointerCapture(e.pointerId); } catch (err) {}
-          const onMove = (ev) => { const cur = axis === 'y' ? ev.clientY : ev.clientX; onDelta(cur - last, axis); last = cur; requestAnimationFrame(resizeCanvas); };
-          const onUp = () => { resizerEl.classList.remove('resizer-active'); resizerEl.removeEventListener('pointermove', onMove); resizerEl.removeEventListener('pointerup', onUp); };
-          resizerEl.addEventListener('pointermove', onMove); resizerEl.addEventListener('pointerup', onUp);
+      const wireResizer = (resizerId, firstId, secondId, isVertFn) => {
+        const res = document.getElementById(resizerId);
+        if (!res) return;
+        res.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); res.classList.add('resizer-active');
+          const first = document.getElementById(firstId), second = document.getElementById(secondId), parent = first.parentElement;
+          const onMove = (ev) => {
+            const rect = parent.getBoundingClientRect(), vert = isVertFn();
+            const ratio = Math.max(0.18, Math.min(0.82, vert ? (ev.clientY - rect.top) / rect.height : (ev.clientX - rect.left) / rect.width));
+            first.style.flex = `${ratio} 1 0%`; second.style.flex = `${1 - ratio} 1 0%`; requestAnimationFrame(resizeCanvas);
+          };
+          const onUp = () => { res.classList.remove('resizer-active'); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
+          window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp);
         });
-      }
-      attachResizer(document.getElementById('docResizer'), () => (appState.docSplit === 'stack' ? 'y' : 'x'), (delta, axis) => {
-        const pA = document.getElementById('panelA'), pB = document.getElementById('panelB');
-        const a = axis === 'y' ? pA.offsetHeight : pA.offsetWidth, b = axis === 'y' ? pB.offsetHeight : pB.offsetWidth, tot = Math.max(120, a + b);
-        const nextA = Math.max(80, Math.min(tot - 80, a + delta));
-        pA.style.flex = `0 0 ${nextA}px`; pB.style.flex = `0 0 ${tot - nextA}px`;
-      });
-      attachResizer(document.getElementById('wbResizer'), () => (appState.wbMode === 'below' ? 'y' : 'x'), (delta, axis) => {
-        const ws = document.getElementById('workspace'), wb = document.getElementById('wbSection');
-        const w = axis === 'y' ? ws.offsetHeight : ws.offsetWidth, s = axis === 'y' ? wb.offsetHeight : wb.offsetWidth, tot = Math.max(160, w + s);
-        const nextW = Math.max(100, Math.min(tot - 140, w + delta));
-        ws.style.flex = `0 0 ${nextW}px`; wb.style.flex = `0 0 ${tot - nextW}px`;
-      });
-
-      // Sync scroll & File loaders
-      const dzA = document.getElementById('dropZoneA'), dzB = document.getElementById('dropZoneB');
-      let syncingScroll = false;
-      const linkScroll = (src, dst) => src.addEventListener('scroll', () => {
-        if (!appState.syncScroll || syncingScroll) return;
-        syncingScroll = true; dst.scrollTop = (src.scrollTop / Math.max(1, src.scrollHeight - src.clientHeight)) * Math.max(0, dst.scrollHeight - dst.clientHeight);
-        requestAnimationFrame(() => { syncingScroll = false; });
-      });
-      if (dzA && dzB) { linkScroll(dzA, dzB); linkScroll(dzB, dzA); }
-
-      ['A', 'B'].forEach(key => {
-        safeOn(`fileInput${key}`, 'change', e => loadFileIntoPanel(e.target.files[0], key));
-        safeOn(`wbDrawerFile${key}`, 'change', e => loadFileIntoPanel(e.target.files[0], key));
-        const dz = document.getElementById(`dropZone${key}`);
-        if (dz) {
-          dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('ring-2', 'ring-indigo-500'); });
-          dz.addEventListener('dragleave', () => dz.classList.remove('ring-2', 'ring-indigo-500'));
-          dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('ring-2', 'ring-indigo-500'); loadFileIntoPanel(e.dataTransfer.files[0], key); });
-        }
-        safeOn(`prevPage${key}`, 'click', async () => { const st = appState.panelState[key]; if (st.page > 1) { st.page--; await renderPdfPage(key); document.getElementById(`pageInfo${key}`).textContent = `${st.page} / ${st.totalPages}`; } });
-        safeOn(`nextPage${key}`, 'click', async () => { const st = appState.panelState[key]; if (st.page < st.totalPages) { st.page++; await renderPdfPage(key); document.getElementById(`pageInfo${key}`).textContent = `${st.page} / ${st.totalPages}`; } });
-        safeOn(`zoomIn${key}`, 'click', async () => { const st = appState.panelState[key]; st.zoom = Math.min(2.5, st.zoom + 0.15); if (st.pdfDoc) await renderPdfPage(key); else document.getElementById(`viewer${key}`).style.fontSize = `${st.zoom}rem`; document.getElementById(`zoomLabel${key}`).textContent = `${Math.round(st.zoom * 100)}%`; });
-        safeOn(`zoomOut${key}`, 'click', async () => { const st = appState.panelState[key]; st.zoom = Math.max(0.6, st.zoom - 0.15); if (st.pdfDoc) await renderPdfPage(key); else document.getElementById(`viewer${key}`).style.fontSize = `${st.zoom}rem`; document.getElementById(`zoomLabel${key}`).textContent = `${Math.round(st.zoom * 100)}%`; });
-      });
+      };
+      wireResizer('docResizer', 'panelA', 'panelB', () => appState.docSplit === 'stack');
+      wireResizer('wbResizer', 'workspace', 'wbSection', () => appState.wbMode === 'below');
 
       window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAllMathModals(); });
+
       applyLayout();
       renderParticipants();
       setTimeout(resizeCanvas, 60);
