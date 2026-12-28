@@ -342,6 +342,11 @@
       border-bottom-right-radius: 10px;
     }
 
+    /* Collapse / Expand Whiteboard Toolbar & Math Ribbon */
+    #wbToolbarWrap.wb-toolbar-collapsed {
+      display: none !important;
+    }
+
     /* Hide/Show All UI (Zen / Focus Mode) */
     body.ui-hidden header,
     body.ui-hidden #restoreBar,
@@ -518,6 +523,12 @@
 
     <!-- COLLABORATIVE WHITEBOARD -->
     <section id="wbSection" class="flex flex-col min-w-0 min-h-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden" style="flex: 1.35 1 0%;">
+      <div class="flex-none flex items-center justify-between px-3 py-1 bg-slate-100/90 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-[11px]">
+        <span class="font-semibold text-slate-500 dark:text-slate-400">Whiteboard Controls</span>
+        <button id="btnToggleWbToolbar" type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold bg-white dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer">
+          ▾ Hide Toolbar
+        </button>
+      </div>
       <div id="wbToolbarWrap" class="flex-none bg-slate-50/95 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 z-20 relative">
         <!-- ROW 1: Status & Primary Actions -->
         <div class="px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800/80">
@@ -3043,6 +3054,14 @@
         showToast(shouldHide ? 'UI hidden — click "Show UI" or press H to restore' : 'UI restored');
       };
       safeOn('btnToggleUi', 'click', () => toggleAllUi());
+      safeOn('btnToggleWbToolbar', 'click', () => {
+        const wrap = document.getElementById('wbToolbarWrap');
+        const btn = document.getElementById('btnToggleWbToolbar');
+        if (!wrap || !btn) return;
+        const isCollapsed = wrap.classList.toggle('wb-toolbar-collapsed');
+        btn.textContent = isCollapsed ? '▸ Show Toolbar' : '▾ Hide Toolbar';
+        requestAnimationFrame(resizeCanvas);
+      });
       safeOn('btnFloatingShowUi', 'click', () => toggleAllUi(false));
 
       safeOn('btnToggleBookDrawer', 'click', () => { document.getElementById('wbBookDrawer').classList.toggle('hidden'); requestAnimationFrame(resizeCanvas); });
