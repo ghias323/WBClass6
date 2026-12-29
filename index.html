@@ -3606,6 +3606,17 @@
                       }
                     });
                   });
+                  // Quick Division places the quotient in grid row 1 when it is
+                  // above the dividend. Add PDF-only space beneath that row so
+                  // quotient digits do not touch the bracket's top horizontal line.
+                  clonedEl.querySelectorAll('.wb-qd-grid').forEach((divisionGrid) => {
+                    Array.from(divisionGrid.children).forEach((cell) => {
+                      if (String(cell.style.gridRow).split(' ')[0] === '1') {
+                        cell.style.paddingBottom = '10px';
+                        cell.style.boxSizing = 'content-box';
+                      }
+                    });
+                  });
                   clonedEl.querySelectorAll('*').forEach((node) => {
                     node.style.backgroundColor = 'transparent';
                     node.style.backgroundImage = 'none';
@@ -3614,8 +3625,14 @@
                     // Keep the mathematical long-division bracket in PDF.
                     // Its top rule and left vertical stroke are drawn with borders
                     // on the dividend cells, not with a text glyph.
-                    const isDivisionBracketStroke = node.classList?.contains('wb-ld-cell') &&
+                    const isLongDivisionBracketStroke = node.classList?.contains('wb-ld-cell') &&
                       node.closest('.wb-longdiv-card');
+                    // Quick Division draws its bracket with the top border on each
+                    // dividend cell and the left border on the first dividend cell.
+                    // Preserve those strokes in the PDF just like Long Division.
+                    const isQuickDivisionBracketStroke = node.classList?.contains('wb-qd-cell') &&
+                      node.closest('.wb-quickdiv-card');
+                    const isDivisionBracketStroke = isLongDivisionBracketStroke || isQuickDivisionBracketStroke;
                     if (!isDivisionBracketStroke) {
                       node.style.borderTopColor = 'transparent';
                       node.style.borderLeftColor = 'transparent';
