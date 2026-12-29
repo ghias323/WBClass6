@@ -3547,6 +3547,48 @@
                   clonedEl.style.transform = 'none';
                   clonedEl.style.boxShadow = 'none';
                   clonedEl.style.maxWidth = 'none';
+                  // PDF-only clean text treatment: remove decorative boxes and fills,
+                  // while retaining mathematical horizontal rules and underlines.
+                  clonedEl.style.background = 'transparent';
+                  clonedEl.style.backgroundColor = 'transparent';
+                  // Add PDF-only breathing room between the quotient digits and
+                  // the long-division bracket's top rule (the dividend row).
+                  // Quotient digits occupy the first CSS-grid row.
+                  clonedEl.querySelectorAll('.wb-ld-grid').forEach((divisionGrid) => {
+                    Array.from(divisionGrid.children).forEach((cell) => {
+                      if (String(cell.style.gridRow).split(' ')[0] === '1') {
+                        cell.style.paddingBottom = '8px';
+                        cell.style.boxSizing = 'content-box';
+                      }
+                    });
+                  });
+                  clonedEl.querySelectorAll('*').forEach((node) => {
+                    node.style.backgroundColor = 'transparent';
+                    node.style.backgroundImage = 'none';
+                    node.style.boxShadow = 'none';
+                    node.style.textShadow = 'none';
+                    // Keep the mathematical long-division bracket in PDF.
+                    // Its top rule and left vertical stroke are drawn with borders
+                    // on the dividend cells, not with a text glyph.
+                    const isDivisionBracketStroke = node.classList?.contains('wb-ld-cell') &&
+                      node.closest('.wb-longdiv-card');
+                    if (!isDivisionBracketStroke) {
+                      node.style.borderTopColor = 'transparent';
+                      node.style.borderLeftColor = 'transparent';
+                    }
+                    node.style.borderRightColor = 'transparent';
+                    node.style.outline = 'none';
+
+                    // Move PDF arithmetic rules down from the digits. Padding is
+                    // applied only to elements that actually have a bottom rule.
+                    const computed = _clonedDoc.defaultView.getComputedStyle(node);
+                    const ruleWidth = parseFloat(computed.borderBottomWidth) || 0;
+                    const ruleStyle = computed.borderBottomStyle;
+                    if (ruleWidth > 0 && ruleStyle !== 'none' && ruleStyle !== 'hidden') {
+                      node.style.paddingBottom = '9px';
+                      node.style.boxSizing = 'content-box';
+                    }
+                  });
                   // Expand scrollable areas so no step is clipped
                   clonedEl.querySelectorAll('.overflow-y-auto, .overflow-x-auto, .overflow-auto').forEach((sc) => {
                     sc.style.maxHeight = 'none';
