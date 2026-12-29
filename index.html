@@ -577,28 +577,42 @@
           </div>
         </div>
 
+        <!-- Button organizer: visibility controls for math categories -->
+        <div class="px-3 pt-2 bg-white/75 dark:bg-slate-900/60">
+          <button id="btnArrangeMathButtons" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 cursor-pointer">⚙ Arrange Buttons</button>
+          <div id="mathButtonOrganizer" class="hidden mt-2 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-2"><span class="text-xs font-bold text-slate-700 dark:text-slate-200">Show or hide button categories</span><button id="btnResetMathButtons" type="button" class="text-xs font-semibold text-indigo-600 hover:underline">Show all</button></div>
+            <div class="flex flex-wrap gap-x-5 gap-y-2 text-xs">
+              <label class="inline-flex items-center gap-2"><input type="checkbox" data-math-category="basic" checked> Basic (Add / Subtract)</label>
+              <label class="inline-flex items-center gap-2"><input type="checkbox" data-math-category="division" checked> Division</label>
+              <label class="inline-flex items-center gap-2"><input type="checkbox" data-math-category="multiplication" checked> Multiplication</label>
+              <label class="inline-flex items-center gap-2"><input type="checkbox" data-math-category="number" checked> Number (Fractions / LCM / GCD / LCD / Percent)</label>
+              <label class="inline-flex items-center gap-2"><input type="checkbox" data-math-category="powers" checked> Powers of 10</label>
+            </div>
+          </div>
+        </div>
         <!-- ROW 2: Categorized Math Solver Ribbon -->
-        <div class="px-3 py-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 bg-white/75 dark:bg-slate-900/60">
+        <div id="mathToolRibbon" class="px-3 py-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 bg-white/75 dark:bg-slate-900/60">
           <!-- Arithmetic -->
-          <div class="inline-flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
+          <div data-math-category-group="basic" class="inline-flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-0.5 hidden sm:inline">Basic</span>
             <button id="btnTabAdd" type="button" data-wb-tool="add" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm cursor-pointer">＋ Add</button>
             <button id="btnTabSub" type="button" data-wb-tool="sub" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm cursor-pointer">− Subtract</button>
           </div>
           <!-- Division -->
-          <div class="inline-flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
+          <div data-math-category-group="division" class="inline-flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-0.5 hidden sm:inline">Div</span>
             <button id="btnTabLongDiv" type="button" data-wb-tool="longdiv" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm cursor-pointer">⟌ Long Div</button>
             <button id="btnTabQuickDiv" type="button" data-wb-tool="quickdiv" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white shadow-sm cursor-pointer">⚡ Quick Div</button>
           </div>
           <!-- Multiplication -->
-          <div class="inline-flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
+          <div data-math-category-group="multiplication" class="inline-flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-0.5 hidden sm:inline">Mult</span>
             <button id="btnTabMultiply" type="button" data-wb-tool="multiply" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white shadow-sm cursor-pointer">✕ Multiply</button>
             <button id="btnTabQuickMult" type="button" data-wb-tool="quickmult" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white shadow-sm cursor-pointer">⚡ Quick ×</button>
           </div>
           <!-- Fractions & Factors -->
-          <div class="inline-flex flex-wrap items-center gap-1">
+          <div data-math-category-group="number" class="inline-flex flex-wrap items-center gap-1">
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-0.5 hidden sm:inline">Number</span>
             <button id="btnTabFraction" type="button" data-wb-tool="fraction" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-pink-600 hover:bg-pink-700 text-white shadow-sm cursor-pointer">½ Fractions</button>
             <button id="btnTabLcm" type="button" data-wb-tool="lcm" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white shadow-sm cursor-pointer">LCM</button>
@@ -607,7 +621,7 @@
             <button id="btnTabPercent" type="button" data-wb-tool="percent" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white shadow-sm cursor-pointer">% Percent</button>
           </div>
           <!-- Powers of 10 -->
-          <div class="inline-flex items-center gap-1 pl-2.5 border-l border-slate-200 dark:border-slate-800">
+          <div data-math-category-group="powers" class="inline-flex items-center gap-1 pl-2.5 border-l border-slate-200 dark:border-slate-800">
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-0.5 hidden sm:inline">×10ⁿ</span>
             <button id="btnTabDecMul10" type="button" data-wb-tool="decmul10" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-orange-500 hover:bg-orange-600 text-white shadow-sm cursor-pointer" title="Multiply decimals by 10, 100, or 1000">× 10/100/1000</button>
             <button id="btnTabDecDiv10" type="button" data-wb-tool="decdiv10" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-fuchsia-600 hover:bg-fuchsia-700 text-white shadow-sm cursor-pointer" title="Divide decimals by 10, 100, or 1000">÷ 10/100/1000</button>
@@ -1829,9 +1843,9 @@
     // ---------- CARD BUILDERS ----------
     function buildLongDivisionCard(item) {
       const calc = computeDivision(item.divisor, item.dividend, item.endingMode || 'dec');
-      const totalSteps = Math.max(1, calc.steps.length);
+      const totalSteps = Math.max(1, calc.steps.length + 1); // Step 1 is the untouched problem layout
       const activeStep = Math.max(1, Math.min(totalSteps, Number(item.stepIndex ?? totalSteps)));
-      const visibleSteps = calc.valid ? calc.steps.slice(0, activeStep) : [];
+      const visibleSteps = calc.valid ? calc.steps.slice(0, Math.max(0, activeStep - 1)) : [];
       const lastStep = visibleSteps[visibleSteps.length - 1] || null;
       const activePhase = !lastStep ? 0 : (activeStep < totalSteps && lastStep.nextDigit !== null ? 3 : 2);
       const hasDec = ((item.endingMode || 'dec') === 'dec' && calc.decimalDigitsAdded > 0) || calc.hasGivenFrac;
@@ -1991,9 +2005,10 @@
       const op = item.op === 'sub' ? 'sub' : 'add';
       const isAdd = op === 'add';
       const calc = computeAddSubSteps(op, item.a, item.b);
-      const totalSteps = Math.max(1, calc.steps.length);
+      // Add an explicit untouched-problem setup frame before revealing any column work.
+      const totalSteps = Math.max(1, calc.steps.length + 1);
       const activeStep = Math.max(1, Math.min(totalSteps, Number(item.stepIndex ?? totalSteps)));
-      const visibleSteps = calc.valid ? calc.steps.slice(0, activeStep) : [];
+      const visibleSteps = calc.valid ? calc.steps.slice(0, Math.max(0, activeStep - 1)) : [];
       const activeColSet = new Set(visibleSteps.map(s => s.col));
 
       const el = document.createElement('div');
@@ -2060,7 +2075,8 @@
       }
 
       for (let c = 0; c < calc.totalCols; c++) {
-        if (calc.hasDecimals && c === calc.maxInt) { const dot = document.createElement('div'); dot.className = 'text-center text-sky-600 font-bold'; dot.style.gridRow = '2'; dot.style.gridColumn = String(2 + calc.maxInt); dot.textContent = '.'; grid.appendChild(dot); }
+        // Keep decimal points hidden during the introductory setup frame only.
+        if (activeStep > 1 && calc.hasDecimals && c === calc.maxInt) { const dot = document.createElement('div'); dot.className = 'text-center text-sky-600 font-bold'; dot.style.gridRow = '2'; dot.style.gridColumn = String(2 + calc.maxInt); dot.textContent = '.'; grid.appendChild(dot); }
         const cell = document.createElement('div'); cell.className = `text-center ${calc.topGhost[c] ? 'wb-as-ghost' : ''}`;
         cell.style.gridRow = '2'; cell.style.gridColumn = String(getGridCol(c)); cell.textContent = String(calc.topDigits[c]); grid.appendChild(cell);
       }
@@ -2069,7 +2085,8 @@
       opCell.style.gridRow = '3'; opCell.style.gridColumn = '1'; opCell.textContent = isAdd ? '+' : '−'; grid.appendChild(opCell);
 
       for (let c = 0; c < calc.totalCols; c++) {
-        if (calc.hasDecimals && c === calc.maxInt) { const dot = document.createElement('div'); dot.className = 'text-center text-sky-600 font-bold wb-as-bar-row'; dot.style.gridRow = '3'; dot.style.gridColumn = String(2 + calc.maxInt); dot.textContent = '.'; grid.appendChild(dot); }
+        // Reveal decimal points together with the working, not in the setup frame.
+        if (activeStep > 1 && calc.hasDecimals && c === calc.maxInt) { const dot = document.createElement('div'); dot.className = 'text-center text-sky-600 font-bold wb-as-bar-row'; dot.style.gridRow = '3'; dot.style.gridColumn = String(2 + calc.maxInt); dot.textContent = '.'; grid.appendChild(dot); }
         const cell = document.createElement('div'); cell.className = `text-center wb-as-bar-row ${calc.botGhost[c] ? 'wb-as-ghost' : ''}`;
         cell.style.gridRow = '3'; cell.style.gridColumn = String(getGridCol(c)); cell.textContent = String(calc.botDigits[c]); grid.appendChild(cell);
       }
@@ -2080,7 +2097,9 @@
       }
       const resOffset = showExtra ? 1 : 0;
       for (let c = 0; c < calc.totalCols; c++) {
-        if (calc.hasDecimals && c === calc.maxInt) { const dot = document.createElement('div'); dot.className = 'text-center text-sky-600 font-bold wb-as-result-row'; dot.style.gridRow = '4'; dot.style.gridColumn = String(2 + calc.maxInt); dot.textContent = '.'; grid.appendChild(dot); }
+        // The result-row decimal point is part of the answer: keep it hidden in Step 1,
+        // and reveal it with the answer during later calculation steps.
+        if (activeStep > 1 && calc.hasDecimals && c === calc.maxInt) { const dot = document.createElement('div'); dot.className = 'text-center text-sky-600 font-bold wb-as-result-row'; dot.style.gridRow = '4'; dot.style.gridColumn = String(2 + calc.maxInt); dot.textContent = '.'; grid.appendChild(dot); }
         const cell = document.createElement('div'); cell.className = `text-center font-extrabold wb-as-result-row ${isAdd ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`;
         cell.style.gridRow = '4'; cell.style.gridColumn = String(getGridCol(c)); cell.textContent = activeColSet.has(c) ? String(calc.resDigits[c + resOffset]) : ''; grid.appendChild(cell);
       }
@@ -2097,7 +2116,8 @@
       el.appendChild(list);
 
       const footer = document.createElement('div'); footer.className = 'mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold';
-      footer.innerHTML = `<span class="px-2 py-0.5 rounded ${isAdd ? 'wb-pill-g' : 'wb-pill-q'}">${escapeHtml(calc.aDisplay)} ${isAdd ? '+' : '−'} ${escapeHtml(calc.bDisplay)}</span><span class="px-2 py-0.5 rounded wb-pill-r">Result: ${escapeHtml(calc.resultDisplay)}</span>`;
+      const resultReady = activeStep >= totalSteps;
+      footer.innerHTML = `<span class="px-2 py-0.5 rounded ${isAdd ? 'wb-pill-g' : 'wb-pill-q'}">${escapeHtml(calc.aDisplay)} ${isAdd ? '+' : '−'} ${escapeHtml(calc.bDisplay)}</span>${resultReady ? `<span class="px-2 py-0.5 rounded wb-pill-r">Result: ${escapeHtml(calc.resultDisplay)}</span>` : `<span class="text-slate-500">${activeStep === 1 ? 'Problem setup' : 'Working…'}</span>`}`;
       el.appendChild(footer);
 
       attachDrag(el, item, topBar);
@@ -3121,6 +3141,30 @@
         btn.textContent = isCollapsed ? '▸ Show Toolbar' : '▾ Hide Toolbar';
         requestAnimationFrame(resizeCanvas);
       });
+      // Arrange Buttons: category visibility is saved on this device.
+      const mathOrganizer = document.getElementById('mathButtonOrganizer');
+      const applyMathCategoryVisibility = (category, visible) => {
+        const group = document.querySelector(`[data-math-category-group="${category}"]`);
+        if (group) group.classList.toggle('hidden', !visible);
+      };
+      document.querySelectorAll('[data-math-category]').forEach((check) => {
+        const saved = localStorage.getItem('dualview-math-category-' + check.dataset.mathCategory);
+        if (saved !== null) check.checked = saved === '1';
+        applyMathCategoryVisibility(check.dataset.mathCategory, check.checked);
+        check.addEventListener('change', () => {
+          localStorage.setItem('dualview-math-category-' + check.dataset.mathCategory, check.checked ? '1' : '0');
+          applyMathCategoryVisibility(check.dataset.mathCategory, check.checked);
+        });
+      });
+      safeOn('btnArrangeMathButtons', 'click', () => mathOrganizer?.classList.toggle('hidden'));
+      safeOn('btnResetMathButtons', 'click', () => {
+        document.querySelectorAll('[data-math-category]').forEach(check => {
+          check.checked = true;
+          localStorage.setItem('dualview-math-category-' + check.dataset.mathCategory, '1');
+          applyMathCategoryVisibility(check.dataset.mathCategory, true);
+        });
+      });
+
       safeOn('btnFloatingShowUi', 'click', () => toggleAllUi(false));
 
       safeOn('btnToggleBookDrawer', 'click', () => { document.getElementById('wbBookDrawer').classList.toggle('hidden'); requestAnimationFrame(resizeCanvas); });
