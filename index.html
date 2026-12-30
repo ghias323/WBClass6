@@ -3069,7 +3069,23 @@
 
     const WB_BOOK_BUCKET = 'wb-books';
     function bookshelfClient() {
-      if (!appState.supabaseClient) throw new Error('Connect Supabase first using Room / Share.');
+      // Recover the client on demand as well as during page startup. This protects
+      // Book Directory actions if another UI flow reset appState or startup ran
+      // before the Supabase CDN library finished loading.
+      if (!appState.supabaseClient) {
+        let savedKey = '';
+        try { savedKey = (localStorage.getItem(WB_SUPABASE_KEY_STORAGE) || '').trim(); } catch (e) {}
+        if (savedKey && window.supabase?.createClient) {
+          connectWhiteboardSupabase(savedKey);
+        }
+      }
+      if (!appState.supabaseClient) {
+        const hasSavedKey = (() => { try { return !!localStorage.getItem(WB_SUPABASE_KEY_STORAGE); } catch(e) { return false; } })();
+        if (hasSavedKey && !window.supabase?.createClient) {
+          throw new Error('Supabase library is still loading or was blocked. Check your internet connection, then reload this page.');
+        }
+        throw new Error('Supabase is not connected in this browser. Open Room / Share, enter your Supabase Publishable/anon key once, and press Connect.');
+      }
       return appState.supabaseClient;
     }
     function safeBookName(name) {
@@ -4175,8 +4191,31 @@ create policy "WB books delete" on storage.objects for delete to anon, authentic
         if(savedRoom)document.getElementById('roomCodeInput').value=savedRoom;
         if(savedName)document.getElementById('displayNameInput').value=savedName;
         if(savedKey) {
-          connectWhiteboardSupabase(savedKey);
-          showToast('Supabase reconnected automatically.');
+          if (window.supabase?.createClient) {
+            connectWhiteboardSupabase(savedKey);
+            showToast('Supabase reconnected automatically.');
+          } else {
+            // CDN scripts can finish after DOMContentLoaded on slower connections.
+            let attempts = 0;
+            const retryConnect = () => {
+              attempts++;
+              if (window.supabase?.createClient) {
+                try {
+                  connectWhiteboardSupabase(savedKey);
+                  showToast('Supabase reconnected automatically.');
+                } catch (retryError) {
+                  console.warn('Supabase reconnect failed:', retryError);
+                  document.getElementById('roomBadge').textContent = 'RECONNECT';
+                }
+              } else if (attempts < 20) {
+                setTimeout(retryConnect, 250);
+              } else {
+                document.getElementById('roomBadge').textContent = 'RECONNECT';
+                console.warn('Supabase library did not load; automatic reconnect was not possible.');
+              }
+            };
+            setTimeout(retryConnect, 250);
+          }
         }
       } catch(err) {
         console.warn('Automatic Supabase reconnection failed:',err);
