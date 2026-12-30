@@ -1042,8 +1042,9 @@
           <input id="supabaseUrlInput" type="text" value="https://scwbksttrlxwobavgrlb.supabase.co" readonly aria-readonly="true" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono" />
         </div>
         <div>
-          <label class="block text-[11px] font-semibold mb-1">Supabase Anon / Publishable Key (required)</label>
+          <label class="block text-[11px] font-semibold mb-1">Supabase Publishable / anon Key (saved in this browser after Connect)</label>
           <input id="supabaseKeyInput" type="password" placeholder="eyJ..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono" />
+          <p class="text-[10px] text-slate-500 mt-1">Enter once and click Connect. The public publishable/anon key is saved in this browser so the dashboard can reconnect automatically next time. Use the same browser profile and website address.</p>
         </div>
       </div>
       <div class="flex items-center justify-between gap-2 pt-1">
@@ -1072,6 +1073,11 @@
         </div>
         <div class="flex items-center justify-between gap-2"><h3 class="text-xs font-bold">Saved books</h3><button id="btnRefreshBookshelf" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold">↻ Refresh</button></div>
         <div id="bookshelfStatus" class="text-[11px] text-slate-500">Connect to Supabase in Room / Share to view your cloud directory.</div>
+        <div id="bookOpenProgress" class="hidden rounded-lg border border-indigo-200 dark:border-indigo-900 bg-indigo-50 dark:bg-indigo-950/30 p-3 space-y-2" role="status" aria-live="polite">
+          <div class="flex items-center justify-between gap-2"><span id="bookOpenProgressLabel" class="text-xs font-semibold text-indigo-700 dark:text-indigo-300">Preparing book…</span><span id="bookOpenProgressPercent" class="text-[11px] font-bold text-indigo-700 dark:text-indigo-300">0%</span></div>
+          <div class="h-2 w-full overflow-hidden rounded-full bg-indigo-100 dark:bg-slate-700"><div id="bookOpenProgressBar" class="h-full w-0 rounded-full bg-indigo-600 transition-all duration-300"></div></div>
+          <div id="bookOpenProgressHint" class="text-[10px] text-slate-500">Please wait. Keep this window open.</div>
+        </div>
         <div id="bookshelfList" class="space-y-2"></div>
         <div class="text-[10px] text-slate-500 border-t border-slate-200 dark:border-slate-700 pt-2">Book files are stored in the private <b>wb-books</b> bucket. Download and open actions use signed-in/public bucket policies configured by the SQL setup.</div>
       </div>
@@ -3096,9 +3102,9 @@
           const actions=document.createElement('div');actions.className='flex flex-wrap gap-1.5';
           const makeBtn=(label,cls,handler)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className='px-2.5 py-1.5 rounded-lg text-[10px] font-bold '+cls;b.addEventListener('click',handler);return b;};
           actions.append(
-            makeBtn('Open A','bg-indigo-600 text-white',()=>openSavedBook(file.name,'A')),
-            makeBtn('Open B','bg-emerald-600 text-white',()=>openSavedBook(file.name,'B')),
-            makeBtn('Download','border border-slate-300 dark:border-slate-600',()=>downloadSavedBook(file.name,title))
+            makeBtn('Open A','bg-indigo-600 text-white',function(){openSavedBook(file.name,'A',this);}),
+            makeBtn('Open B','bg-emerald-600 text-white',function(){openSavedBook(file.name,'B',this);}),
+            makeBtn('Download','border border-slate-300 dark:border-slate-600',function(){downloadSavedBook(file.name,title,this);})
           );
           row.append(info,actions);list.appendChild(row);
         });
@@ -3127,25 +3133,59 @@
       const fileName=path.replace(/^[0-9a-f-]{20,}_/i,'')||'saved-book';
       return new File([data],fileName,{type:data.type||'application/octet-stream'});
     }
-    async function openSavedBook(path,key) {
+    function updateBookOpenProgress(label, percent, hint='Please wait. Keep this window open.') {
+      const box=document.getElementById('bookOpenProgress');
+      const bar=document.getElementById('bookOpenProgressBar');
+      const title=document.getElementById('bookOpenProgressLabel');
+      const pct=document.getElementById('bookOpenProgressPercent');
+      const detail=document.getElementById('bookOpenProgressHint');
+      if(!box)return;
+      box.classList.remove('hidden');
+      if(title)title.textContent=label;
+      if(bar)bar.style.width=`${Math.max(0,Math.min(100,percent))}%`;
+      if(pct)pct.textContent=`${Math.round(percent)}%`;
+      if(detail)detail.textContent=hint;
+    }
+    function hideBookOpenProgress() {
+      const box=document.getElementById('bookOpenProgress');
+      if(box)box.classList.add('hidden');
+    }
+    async function openSavedBook(path,key,triggerButton=null) {
+      const originalText=triggerButton?.textContent||`Open ${key}`;
       try {
+        if(triggerButton){triggerButton.disabled=true;triggerButton.textContent='Opening…';triggerButton.classList.add('opacity-60','cursor-wait');}
+        updateBookOpenProgress(`Opening in Book ${key}…`,8,'Connecting to Supabase Storage.');
         const file=await fetchSavedBook(path);
+        updateBookOpenProgress('Book downloaded. Preparing viewer…',68,'Loading the document into the selected book panel.');
         appState.panelState[key].open=true;appState.panelState[key].minimized=false;
         applyLayout();
+        updateBookOpenProgress('Rendering document…',86,'The viewer is preparing pages. Large books may take a moment.');
         await loadFileIntoPanel(file,key);
+        updateBookOpenProgress('Book opened successfully',100,`Your book is now displayed in Book ${key}.`);
         closeAllMathModals();
-        document.getElementById('bookshelfModal').classList.add('hidden');
-        document.getElementById('bookshelfModal').style.display='none';
         showToast(`Opened in Book ${key}.`);
-      } catch(err){showToast(`Could not open book: ${err.message||err}`);}
+        setTimeout(()=>{hideBookOpenProgress();document.getElementById('bookshelfModal')?.classList.add('hidden');const modal=document.getElementById('bookshelfModal');if(modal)modal.style.display='none';},900);
+      } catch(err){
+        updateBookOpenProgress('Could not open book',0,String(err?.message||err));
+        showToast(`Could not open book: ${err.message||err}`);
+      } finally {
+        if(triggerButton){triggerButton.disabled=false;triggerButton.textContent=originalText;triggerButton.classList.remove('opacity-60','cursor-wait');}
+      }
     }
-    async function downloadSavedBook(path,displayName) {
+    async function downloadSavedBook(path,displayName,triggerButton=null) {
+      const originalText=triggerButton?.textContent||'Download';
       try {
+        if(triggerButton){triggerButton.disabled=true;triggerButton.textContent='Downloading…';triggerButton.classList.add('opacity-60','cursor-wait');}
+        updateBookOpenProgress('Downloading book…',15,'Retrieving the file from Supabase Storage.');
         const blob=await bookshelfClient().storage.from(WB_BOOK_BUCKET).download(path);
         if(blob.error)throw blob.error;
+        updateBookOpenProgress('Preparing download…',85,'Your browser is preparing the file.');
         const url=URL.createObjectURL(blob.data),a=document.createElement('a');
         a.href=url;a.download=displayName||path;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
-      } catch(err){showToast(`Download failed: ${err.message||err}`);}
+        updateBookOpenProgress('Download started',100,'Check your browser downloads.');
+        setTimeout(hideBookOpenProgress,1600);
+      } catch(err){updateBookOpenProgress('Download failed',0,String(err?.message||err));showToast(`Download failed: ${err.message||err}`);}
+      finally{if(triggerButton){triggerButton.disabled=false;triggerButton.textContent=originalText;triggerButton.classList.remove('opacity-60','cursor-wait');}}
     }
 
     function renderParticipants() {
@@ -3163,6 +3203,26 @@
           updated_at: new Date().toISOString()
         });
       } catch (e) {}
+    }
+
+    // Supabase browser connection persistence (publishable/anon key only).
+    const WB_SUPABASE_URL = 'https://scwbksttrlxwobavgrlb.supabase.co';
+    const WB_SUPABASE_KEY_STORAGE = 'dualview_supabase_publishable_key_v1';
+    const WB_ROOM_STORAGE = 'dualview_room_code_v1';
+    const WB_NAME_STORAGE = 'dualview_display_name_v1';
+    function connectWhiteboardSupabase(key, showMessage=false) {
+      const cleanKey=String(key||'').trim();
+      if(!cleanKey) throw new Error('Supabase Publishable/anon key is missing.');
+      if(!window.supabase?.createClient) throw new Error('Supabase library is not loaded. Check your internet connection and reload.');
+      appState.supabaseClient=window.supabase.createClient(WB_SUPABASE_URL,cleanKey);
+      document.getElementById('supabaseUrlInput').value=WB_SUPABASE_URL;
+      document.getElementById('supabaseKeyInput').value=cleanKey;
+      appState.roomCode=document.getElementById('roomCodeInput').value.trim()||localStorage.getItem(WB_ROOM_STORAGE)||'math-lab-01';
+      appState.displayName=document.getElementById('displayNameInput').value.trim()||localStorage.getItem(WB_NAME_STORAGE)||'Teacher';
+      document.getElementById('roomCodeInput').value=appState.roomCode;
+      document.getElementById('displayNameInput').value=appState.displayName;
+      document.getElementById('roomBadge').textContent=appState.roomCode.toUpperCase();
+      return true;
     }
 
     // ---------- INITIALIZATION ----------
@@ -4017,23 +4077,32 @@
 
       safeOn('btnRoomModal', 'click', () => showModal('roomModal'));
       safeOn('btnCloseRoomModal', 'click', closeAllMathModals);
-      safeOn('btnDisconnectRoom', 'click', () => { appState.supabaseClient = null; document.getElementById('roomBadge').textContent = 'LOCAL'; closeAllMathModals(); showToast('Switched to local mode.'); });
+      safeOn('btnDisconnectRoom', 'click', () => {
+        appState.supabaseClient = null;
+        try { localStorage.removeItem(WB_SUPABASE_KEY_STORAGE); } catch(e) {}
+        document.getElementById('supabaseKeyInput').value='';
+        document.getElementById('roomBadge').textContent = 'LOCAL';
+        closeAllMathModals(); showToast('Disconnected. Saved Supabase key cleared from this browser.');
+      });
       safeOn('btnOpenBookshelf', 'click', () => { showModal('bookshelfModal'); refreshBookshelf(); });
       safeOn('btnOpenBookshelfTop', 'click', () => { showModal('bookshelfModal'); refreshBookshelf(); });
       safeOn('btnCloseBookshelf', 'click', () => { document.getElementById('bookshelfModal').classList.add('hidden'); document.getElementById('bookshelfModal').style.display='none'; });
       safeOn('btnRefreshBookshelf', 'click', refreshBookshelf);
       safeOn('btnUploadBook', 'click', uploadBookToDirectory);
       safeOn('btnConnectRoom', 'click', () => {
-        const url = 'https://scwbksttrlxwobavgrlb.supabase.co', key = document.getElementById('supabaseKeyInput').value.trim();
-        document.getElementById('supabaseUrlInput').value = url;
-        appState.roomCode = document.getElementById('roomCodeInput').value.trim() || 'math-lab-01';
-        appState.displayName = document.getElementById('displayNameInput').value.trim() || 'Teacher';
-        if (url && key && window.supabase) {
-          appState.supabaseClient = window.supabase.createClient(url, key);
-          document.getElementById('roomBadge').textContent = appState.roomCode.toUpperCase();
-          showToast('Connected to Supabase room.');
-        } else showToast('Enter URL & Key for cloud sync.');
-        closeAllMathModals();
+        const key=document.getElementById('supabaseKeyInput').value.trim();
+        try {
+          connectWhiteboardSupabase(key);
+          try {
+            localStorage.setItem(WB_SUPABASE_KEY_STORAGE,key);
+            localStorage.setItem(WB_ROOM_STORAGE,appState.roomCode);
+            localStorage.setItem(WB_NAME_STORAGE,appState.displayName);
+          } catch(storageError) {
+            showToast('Connected, but this browser blocked saving the key. You may need to enter it again.');
+          }
+          showToast('Connected. Supabase key saved in this browser for automatic reconnection.');
+          closeAllMathModals();
+        } catch(err) { showToast(err.message||'Could not connect to Supabase.'); }
       });
       safeOn('btnCopySql', 'click', () => {
         const sql = `-- Whiteboard shared state table
@@ -4098,6 +4167,21 @@ create policy "WB books delete" on storage.objects for delete to anon, authentic
 
       applyLayout();
       renderParticipants();
+      // Restore the saved public key automatically on this browser/profile.
+      try {
+        const savedKey=localStorage.getItem(WB_SUPABASE_KEY_STORAGE);
+        const savedRoom=localStorage.getItem(WB_ROOM_STORAGE);
+        const savedName=localStorage.getItem(WB_NAME_STORAGE);
+        if(savedRoom)document.getElementById('roomCodeInput').value=savedRoom;
+        if(savedName)document.getElementById('displayNameInput').value=savedName;
+        if(savedKey) {
+          connectWhiteboardSupabase(savedKey);
+          showToast('Supabase reconnected automatically.');
+        }
+      } catch(err) {
+        console.warn('Automatic Supabase reconnection failed:',err);
+        document.getElementById('roomBadge').textContent='RECONNECT';
+      }
       setTimeout(resizeCanvas, 60);
     });
   </script>
