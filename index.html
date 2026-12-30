@@ -347,30 +347,19 @@
       display: none !important;
     }
 
-    /* Hide/Show All UI (Zen / Focus Mode) */
-    body.ui-hidden header,
-    body.ui-hidden #restoreBar,
-    body.ui-hidden #wbToolbarWrap,
-    body.ui-hidden #wbSymbolDock,
-    body.ui-hidden #wbBookDrawer,
-    body.ui-hidden #participantsDrawer {
+    /* Hide only the complete top header + minimized/closed strip. */
+    body.top-panel-hidden #globalHeader,
+    body.top-panel-hidden #restoreBar {
       display: none !important;
     }
-    body.ui-hidden #masterShell {
-      padding: 0.25rem !important;
-    }
-    #btnFloatingShowUi {
-      display: none;
-    }
-    body.ui-hidden #btnFloatingShowUi {
-      display: inline-flex;
-    }
+    #btnFloatingShowUi { display: none; }
+    body.top-panel-hidden #btnFloatingShowUi { display: inline-flex; }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased h-screen flex flex-col overflow-hidden transition-colors duration-200">
 
   <!-- GLOBAL HEADER -->
-  <header class="flex-none bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 py-2 shadow-sm z-30">
+  <header id="globalHeader" class="flex-none bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 py-2 shadow-sm z-30">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2.5">
         <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
@@ -406,7 +395,8 @@
           <span id="syncDot" class="w-2 h-2 rounded-full bg-indigo-500"></span>Sync
         </button>
         <button id="btnRoomModal" type="button" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer">Room / Share</button>
-        <button id="btnToggleUi" type="button" title="Hide all toolbars, buttons &amp; docks (Press H)" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer">👁 Hide UI</button>
+        <button id="btnOpenBookshelfTop" type="button" title="Upload, open and download books from Supabase" class="px-2.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold cursor-pointer">📚 My Books / Upload</button>
+        <button id="btnToggleUi" type="button" title="Hide the complete top header and restore strip" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer">👁 Hide Top Panel</button>
         <button id="btnThemeToggle" type="button" title="Toggle Theme" class="p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer">
           <svg id="iconSun" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"></circle><path stroke-linecap="round" d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
           <svg id="iconMoon" class="w-4 h-4 block dark:hidden text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path></svg>
@@ -582,6 +572,12 @@
           <button id="btnArrangeMathButtons" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 cursor-pointer">⚙ Arrange Buttons</button>
           <div id="mathButtonOrganizer" class="hidden mt-2 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
             <div class="flex items-center justify-between gap-2 mb-2"><span class="text-xs font-bold text-slate-700 dark:text-slate-200">Show or hide button categories</span><button id="btnResetMathButtons" type="button" class="text-xs font-semibold text-indigo-600 hover:underline">Show all</button></div>
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-3 pb-3 border-b border-slate-200 dark:border-slate-700">
+              <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Appearance theme</span>
+              <button id="btnOrganizerThemeToggle" type="button" role="switch" aria-checked="false" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">
+                <span id="organizerThemeIcon" aria-hidden="true">☀️</span><span id="organizerThemeLabel">Light theme</span><span class="ml-1 inline-flex w-8 h-4 rounded-full bg-slate-300 dark:bg-indigo-600 p-0.5"><span id="organizerThemeKnob" class="w-3 h-3 rounded-full bg-white shadow transform transition-transform"></span></span>
+              </button>
+            </div>
             <div class="flex flex-wrap gap-x-5 gap-y-2 text-xs">
               <label class="inline-flex items-center gap-2"><input type="checkbox" data-math-category="basic" checked> Basic (Add / Subtract)</label>
               <label class="inline-flex items-center gap-2"><input type="checkbox" data-math-category="division" checked> Division</label>
@@ -642,6 +638,8 @@
           <label class="cursor-pointer w-full text-center px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">
             Load File into Book B<input id="wbDrawerFileB" type="file" class="hidden" accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp" />
           </label>
+          <button id="btnOpenBookshelf" type="button" class="w-full px-3 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shadow-sm">📚 Supabase Book Directory</button>
+          <p class="text-[10px] text-slate-500 dark:text-slate-400">Save books in cloud storage, reopen them in Book A or B, and download anytime.</p>
           <button id="btnCaptureA" type="button" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold cursor-pointer">Send Book A Snippet → Board</button>
           <button id="btnCaptureB" type="button" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold cursor-pointer">Send Book B Snippet → Board</button>
           <div class="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] space-y-1">
@@ -1024,7 +1022,7 @@
       <div class="flex items-center justify-between">
         <div>
           <h2 class="text-sm font-bold">Room &amp; Live Share</h2>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">Collaborate locally or sync via Supabase</p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Cloud sync and Book Directory use your fixed Supabase project</p>
         </div>
         <button id="btnCloseRoomModal" type="button" class="text-slate-400 hover:text-slate-600 text-xl leading-none cursor-pointer">&times;</button>
       </div>
@@ -1040,11 +1038,11 @@
       </div>
       <div class="space-y-2">
         <div>
-          <label class="block text-[11px] font-semibold mb-1">Supabase URL (optional)</label>
-          <input id="supabaseUrlInput" type="text" placeholder="https://xyz.supabase.co" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono" />
+          <label class="block text-[11px] font-semibold mb-1">Supabase Project URL (fixed)</label>
+          <input id="supabaseUrlInput" type="text" value="https://scwbksttrlxwobavgrlb.supabase.co" readonly aria-readonly="true" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono" />
         </div>
         <div>
-          <label class="block text-[11px] font-semibold mb-1">Supabase Anon Key (optional)</label>
+          <label class="block text-[11px] font-semibold mb-1">Supabase Anon / Publishable Key (required)</label>
           <input id="supabaseKeyInput" type="password" placeholder="eyJ..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono" />
         </div>
       </div>
@@ -1054,6 +1052,28 @@
           <button id="btnDisconnectRoom" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 cursor-pointer">Local Only</button>
           <button id="btnConnectRoom" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">Connect</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUPABASE BOOK DIRECTORY -->
+  <div id="bookshelfModal" style="display:none" class="hidden fixed inset-0 z-[210] bg-slate-950/60 backdrop-blur-sm items-center justify-center p-3">
+    <div class="w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl">
+      <div class="p-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+        <div><h2 class="font-bold text-sm">📚 My Supabase Book Directory</h2><p class="text-[11px] text-slate-500">Your uploaded books stay in Supabase Storage for later use.</p></div>
+        <button id="btnCloseBookshelf" type="button" class="text-2xl leading-none text-slate-400 hover:text-slate-700">&times;</button>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto">
+        <div class="rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/70 dark:bg-indigo-950/30 p-3 space-y-2">
+          <div class="text-xs font-bold">Add a book to your directory</div>
+          <input id="bookshelfTitle" type="text" placeholder="Book title (optional — file name will be used)" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"/>
+          <input id="bookshelfFile" type="file" accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp" class="block w-full text-xs"/>
+          <button id="btnUploadBook" type="button" class="w-full px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Upload book to Supabase</button>
+        </div>
+        <div class="flex items-center justify-between gap-2"><h3 class="text-xs font-bold">Saved books</h3><button id="btnRefreshBookshelf" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold">↻ Refresh</button></div>
+        <div id="bookshelfStatus" class="text-[11px] text-slate-500">Connect to Supabase in Room / Share to view your cloud directory.</div>
+        <div id="bookshelfList" class="space-y-2"></div>
+        <div class="text-[10px] text-slate-500 border-t border-slate-200 dark:border-slate-700 pt-2">Book files are stored in the private <b>wb-books</b> bucket. Download and open actions use signed-in/public bucket policies configured by the SQL setup.</div>
       </div>
     </div>
   </div>
@@ -1118,8 +1138,8 @@
   </div>
 
   <!-- FLOATING SHOW UI BUTTON (Visible when UI is hidden) -->
-  <button id="btnFloatingShowUi" type="button" title="Show all toolbars &amp; buttons (Press H)" class="fixed top-3 right-3 z-[240] items-center gap-1.5 px-3 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-lg border border-indigo-400/50 backdrop-blur cursor-pointer">
-    👁 Show UI
+  <button id="btnFloatingShowUi" type="button" title="Show the top header and restore strip" class="fixed top-3 right-3 z-[240] items-center gap-1.5 px-3 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-lg border border-indigo-400/50 backdrop-blur cursor-pointer">
+    👁 Show Top Panel
   </button>
 
   <!-- TOAST -->
@@ -3041,6 +3061,93 @@
       } catch (err) { viewer.innerHTML = `<p class="text-rose-600 text-xs">${escapeHtml(err.message)}</p>`; }
     }
 
+    const WB_BOOK_BUCKET = 'wb-books';
+    function bookshelfClient() {
+      if (!appState.supabaseClient) throw new Error('Connect Supabase first using Room / Share.');
+      return appState.supabaseClient;
+    }
+    function safeBookName(name) {
+      return String(name || 'book').replace(/[^\w.\-() ]+/g, '_').trim().slice(0, 120) || 'book';
+    }
+    function setBookshelfStatus(message, isError=false) {
+      const el=document.getElementById('bookshelfStatus');
+      if(el){el.textContent=message;el.className='text-[11px] '+(isError?'text-rose-600':'text-slate-500');}
+    }
+    async function refreshBookshelf() {
+      const list=document.getElementById('bookshelfList');
+      if(!list)return;
+      list.innerHTML='';
+      try {
+        const client=bookshelfClient();
+        setBookshelfStatus('Loading saved books…');
+        const {data,error}=await client.storage.from(WB_BOOK_BUCKET).list('',{limit:200,sortBy:{column:'created_at',order:'desc'}});
+        if(error)throw error;
+        const books=(data||[]).filter(x=>x.name && !x.name.startsWith('.'));
+        if(!books.length){setBookshelfStatus('No books saved yet. Upload your first book above.');return;}
+        setBookshelfStatus(`${books.length} saved book${books.length===1?'':'s'}.`);
+        books.forEach(file=>{
+          const title=file.metadata?.eTag ? file.name.replace(/^[0-9a-f-]{20,}_/i,'') : file.name;
+          const row=document.createElement('div');
+          row.className='flex flex-col sm:flex-row sm:items-center gap-2 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800';
+          const info=document.createElement('div');info.className='min-w-0 flex-1';
+          const name=document.createElement('div');name.className='text-xs font-semibold break-all';name.textContent=title;
+          const meta=document.createElement('div');meta.className='text-[10px] text-slate-500';meta.textContent=file.updated_at?`Updated ${new Date(file.updated_at).toLocaleString()}`:'Saved in Supabase';
+          info.append(name,meta);
+          const actions=document.createElement('div');actions.className='flex flex-wrap gap-1.5';
+          const makeBtn=(label,cls,handler)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className='px-2.5 py-1.5 rounded-lg text-[10px] font-bold '+cls;b.addEventListener('click',handler);return b;};
+          actions.append(
+            makeBtn('Open A','bg-indigo-600 text-white',()=>openSavedBook(file.name,'A')),
+            makeBtn('Open B','bg-emerald-600 text-white',()=>openSavedBook(file.name,'B')),
+            makeBtn('Download','border border-slate-300 dark:border-slate-600',()=>downloadSavedBook(file.name,title))
+          );
+          row.append(info,actions);list.appendChild(row);
+        });
+      } catch(err){const msg=String(err?.message||err||'Could not load directory.');setBookshelfStatus(/bucket not found|not found/i.test(msg)?'Bucket wb-books is missing. In Supabase SQL Editor, run the supplied whiteboard_book_directory_supabase_setup.sql, then click Refresh.':msg,true);}
+    }
+    async function uploadBookToDirectory() {
+      try {
+        const client=bookshelfClient(), input=document.getElementById('bookshelfFile'), file=input.files?.[0];
+        if(!file){showToast('Choose a book file first.');return;}
+        const title=document.getElementById('bookshelfTitle').value.trim();
+        const ext=(file.name.match(/\.[^.]+$/)||[''])[0];
+        const chosenTitle=safeBookName(title || file.name.replace(/\.[^.]+$/,''));
+        const path=`${crypto.randomUUID()}_${chosenTitle}${title ? ext : ''}`;
+        const button=document.getElementById('btnUploadBook');button.disabled=true;button.textContent='Uploading…';
+        const {error}=await client.storage.from(WB_BOOK_BUCKET).upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});
+        if(error)throw error;
+        input.value='';document.getElementById('bookshelfTitle').value='';
+        showToast(title?'Book uploaded to directory.':'Book saved to directory.');
+        await refreshBookshelf();
+      } catch(err){const msg=String(err?.message||err);showToast(/bucket not found|not found/i.test(msg)?'Upload failed: bucket wb-books is missing. Run the Book Directory SQL setup in Supabase SQL Editor, then reconnect.':`Upload failed: ${msg}`);}
+      finally{const b=document.getElementById('btnUploadBook');if(b){b.disabled=false;b.textContent='Upload book to Supabase';}}
+    }
+    async function fetchSavedBook(path) {
+      const {data,error}=await bookshelfClient().storage.from(WB_BOOK_BUCKET).download(path);
+      if(error)throw error;
+      const fileName=path.replace(/^[0-9a-f-]{20,}_/i,'')||'saved-book';
+      return new File([data],fileName,{type:data.type||'application/octet-stream'});
+    }
+    async function openSavedBook(path,key) {
+      try {
+        const file=await fetchSavedBook(path);
+        appState.panelState[key].open=true;appState.panelState[key].minimized=false;
+        applyLayout();
+        await loadFileIntoPanel(file,key);
+        closeAllMathModals();
+        document.getElementById('bookshelfModal').classList.add('hidden');
+        document.getElementById('bookshelfModal').style.display='none';
+        showToast(`Opened in Book ${key}.`);
+      } catch(err){showToast(`Could not open book: ${err.message||err}`);}
+    }
+    async function downloadSavedBook(path,displayName) {
+      try {
+        const blob=await bookshelfClient().storage.from(WB_BOOK_BUCKET).download(path);
+        if(blob.error)throw blob.error;
+        const url=URL.createObjectURL(blob.data),a=document.createElement('a');
+        a.href=url;a.download=displayName||path;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+      } catch(err){showToast(`Download failed: ${err.message||err}`);}
+    }
+
     function renderParticipants() {
       const list = document.getElementById('participantsList');
       if (!list) return;
@@ -3122,17 +3229,41 @@
       safeOn('btnLaunchWb', 'click', () => { appState.wbMode = 'full'; applyLayout(); });
       safeOn('btnResetSplit', 'click', () => { document.getElementById('panelA').style.flex = '1 1 0%'; document.getElementById('panelB').style.flex = '1 1 0%'; document.getElementById('workspace').style.flex = '1 1 0%'; document.getElementById('wbSection').style.flex = '1.35 1 0%'; requestAnimationFrame(resizeCanvas); });
       safeOn('btnSyncScroll', 'click', () => { appState.syncScroll = !appState.syncScroll; document.getElementById('syncDot').className = appState.syncScroll ? 'w-2 h-2 rounded-full bg-indigo-500' : 'w-2 h-2 rounded-full bg-slate-400'; showToast(appState.syncScroll ? 'Scroll sync ON' : 'Scroll sync OFF'); });
-      safeOn('btnThemeToggle', 'click', () => { document.documentElement.classList.toggle('dark'); renderBoard(); });
-
-      const toggleAllUi = (forceHide) => {
-        const shouldHide = typeof forceHide === 'boolean' ? forceHide : !document.body.classList.contains('ui-hidden');
-        document.body.classList.toggle('ui-hidden', shouldHide);
-        const btn = document.getElementById('btnToggleUi');
-        if (btn) btn.innerHTML = shouldHide ? '👁 Show UI' : '👁 Hide UI';
-        requestAnimationFrame(resizeCanvas);
-        showToast(shouldHide ? 'UI hidden — click "Show UI" or press H to restore' : 'UI restored');
+      const syncThemeControls = () => {
+        const isDark = document.documentElement.classList.contains('dark');
+        const topBtn = document.getElementById('btnThemeToggle');
+        const organizerBtn = document.getElementById('btnOrganizerThemeToggle');
+        const label = document.getElementById('organizerThemeLabel');
+        const icon = document.getElementById('organizerThemeIcon');
+        const knob = document.getElementById('organizerThemeKnob');
+        if (organizerBtn) organizerBtn.setAttribute('aria-checked', isDark ? 'true' : 'false');
+        if (label) label.textContent = isDark ? 'Dark theme' : 'Light theme';
+        if (icon) icon.textContent = isDark ? '🌙' : '☀️';
+        if (knob) knob.classList.toggle('translate-x-4', isDark);
+        if (topBtn) topBtn.title = isDark ? 'Switch to light theme' : 'Switch to dark theme';
       };
-      safeOn('btnToggleUi', 'click', () => toggleAllUi());
+      const setTheme = (dark) => {
+        document.documentElement.classList.toggle('dark', !!dark);
+        try { localStorage.setItem('dualview-theme', dark ? 'dark' : 'light'); } catch (_) {}
+        syncThemeControls();
+        renderBoard();
+      };
+      try {
+        const savedTheme = localStorage.getItem('dualview-theme');
+        if (savedTheme === 'dark' || savedTheme === 'light') document.documentElement.classList.toggle('dark', savedTheme === 'dark');
+      } catch (_) {}
+      syncThemeControls();
+      safeOn('btnThemeToggle', 'click', () => setTheme(!document.documentElement.classList.contains('dark')));
+      safeOn('btnOrganizerThemeToggle', 'click', () => setTheme(!document.documentElement.classList.contains('dark')));
+
+      const toggleTopPanel = (forceHide) => {
+        const shouldHide = typeof forceHide === 'boolean' ? forceHide : !document.body.classList.contains('top-panel-hidden');
+        document.body.classList.toggle('top-panel-hidden', shouldHide);
+        const btn = document.getElementById('btnToggleUi');
+        if (btn) btn.innerHTML = shouldHide ? '👁 Show Top Panel' : '👁 Hide Top Panel';
+        showToast(shouldHide ? 'Top panel hidden — use Show Top Panel to restore' : 'Top panel restored');
+      };
+      safeOn('btnToggleUi', 'click', () => toggleTopPanel());
       safeOn('btnToggleWbToolbar', 'click', () => {
         const wrap = document.getElementById('wbToolbarWrap');
         const btn = document.getElementById('btnToggleWbToolbar');
@@ -3165,7 +3296,7 @@
         });
       });
 
-      safeOn('btnFloatingShowUi', 'click', () => toggleAllUi(false));
+      safeOn('btnFloatingShowUi', 'click', () => toggleTopPanel(false));
 
       safeOn('btnToggleBookDrawer', 'click', () => { document.getElementById('wbBookDrawer').classList.toggle('hidden'); requestAnimationFrame(resizeCanvas); });
       safeOn('btnCloseBookDrawer', 'click', () => { document.getElementById('wbBookDrawer').classList.add('hidden'); requestAnimationFrame(resizeCanvas); });
@@ -3887,8 +4018,14 @@
       safeOn('btnRoomModal', 'click', () => showModal('roomModal'));
       safeOn('btnCloseRoomModal', 'click', closeAllMathModals);
       safeOn('btnDisconnectRoom', 'click', () => { appState.supabaseClient = null; document.getElementById('roomBadge').textContent = 'LOCAL'; closeAllMathModals(); showToast('Switched to local mode.'); });
+      safeOn('btnOpenBookshelf', 'click', () => { showModal('bookshelfModal'); refreshBookshelf(); });
+      safeOn('btnOpenBookshelfTop', 'click', () => { showModal('bookshelfModal'); refreshBookshelf(); });
+      safeOn('btnCloseBookshelf', 'click', () => { document.getElementById('bookshelfModal').classList.add('hidden'); document.getElementById('bookshelfModal').style.display='none'; });
+      safeOn('btnRefreshBookshelf', 'click', refreshBookshelf);
+      safeOn('btnUploadBook', 'click', uploadBookToDirectory);
       safeOn('btnConnectRoom', 'click', () => {
-        const url = document.getElementById('supabaseUrlInput').value.trim(), key = document.getElementById('supabaseKeyInput').value.trim();
+        const url = 'https://scwbksttrlxwobavgrlb.supabase.co', key = document.getElementById('supabaseKeyInput').value.trim();
+        document.getElementById('supabaseUrlInput').value = url;
         appState.roomCode = document.getElementById('roomCodeInput').value.trim() || 'math-lab-01';
         appState.displayName = document.getElementById('displayNameInput').value.trim() || 'Teacher';
         if (url && key && window.supabase) {
@@ -3899,7 +4036,34 @@
         closeAllMathModals();
       });
       safeOn('btnCopySql', 'click', () => {
-        const sql = `create table if not exists wb_state (room_code text primary key, payload jsonb, updated_at timestamptz default now());`;
+        const sql = `-- Whiteboard shared state table
+create table if not exists public.wb_state (
+  room_code text primary key,
+  payload jsonb,
+  updated_at timestamptz default now()
+);
+
+-- Private cloud book directory
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'wb-books', 'wb-books', false, 52428800,
+  array['application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-excel',
+        'text/csv','application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'text/plain','text/markdown','image/png','image/jpeg','image/webp','application/octet-stream']
+)
+on conflict (id) do update set public = false;
+
+-- Allow anon/authenticated users with the project anon key to manage this directory.
+-- These policies expose this bucket to anyone holding the project anon key. For teacher-only privacy, enable Supabase Auth and replace them with auth.uid()-scoped policies.
+drop policy if exists "WB books read" on storage.objects;
+drop policy if exists "WB books upload" on storage.objects;
+drop policy if exists "WB books update" on storage.objects;
+drop policy if exists "WB books delete" on storage.objects;
+create policy "WB books read" on storage.objects for select to anon, authenticated using (bucket_id = 'wb-books');
+create policy "WB books upload" on storage.objects for insert to anon, authenticated with check (bucket_id = 'wb-books');
+create policy "WB books update" on storage.objects for update to anon, authenticated using (bucket_id = 'wb-books') with check (bucket_id = 'wb-books');
+create policy "WB books delete" on storage.objects for delete to anon, authenticated using (bucket_id = 'wb-books');`;
         if (navigator.clipboard) navigator.clipboard.writeText(sql).then(() => showToast('SQL copied!'));
       });
 
@@ -3927,7 +4091,7 @@
         if ((e.key === 'h' || e.key === 'H') && !e.ctrlKey && !e.metaKey && !e.altKey) {
           const tag = (document.activeElement?.tagName || '').toLowerCase();
           if (tag !== 'input' && tag !== 'textarea' && !document.activeElement?.isContentEditable) {
-            toggleAllUi();
+            toggleTopPanel();
           }
         }
       });
