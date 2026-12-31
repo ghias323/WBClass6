@@ -437,7 +437,7 @@
           <div class="flex items-center gap-1">
             <button type="button" data-send-book="A" class="px-2 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-[11px] font-semibold cursor-pointer">→ WB</button>
             <label class="cursor-pointer px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">
-              Open<input id="fileInputA" type="file" class="hidden" accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp" />
+              Open<input id="fileInputA" type="file" class="hidden" accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.html,.htm,.txt,.md,.png,.jpg,.jpeg,.webp" />
             </label>
             <button type="button" data-panel-action="min" data-panel="A" class="px-1.5 py-1 rounded text-xs hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer">_</button>
             <button type="button" data-panel-action="max" data-panel="A" class="px-1.5 py-1 rounded text-xs hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer">□</button>
@@ -448,14 +448,18 @@
         <div id="dropZoneA" class="relative flex-1 overflow-auto p-4 docx-content">
           <div id="viewerA" class="max-w-3xl mx-auto space-y-3 text-sm">
             <h2>DualView Studio — Book A</h2>
-            <p>Open any PDF, DOCX, XLSX/CSV, PPTX, TXT/MD, or Image. Drag and drop files directly onto this panel, or click <strong>→ WB</strong> to send a snippet into the Whiteboard.</p>
+            <p>Open any PDF, DOCX, XLSX/CSV, PPTX, HTML, TXT/MD, or Image. Drag and drop files directly onto this panel, or click <strong>→ WB</strong> to send a snippet into the Whiteboard.</p>
           </div>
         </div>
         <div class="flex-none bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-3 py-1.5 flex items-center justify-between text-xs">
           <div class="flex items-center gap-1.5">
-            <button id="prevPageA" type="button" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 cursor-pointer">◀</button>
-            <span id="pageInfoA">1 / 1</span>
-            <button id="nextPageA" type="button" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 cursor-pointer">▶</button>
+            <button id="prevPageA" type="button" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 cursor-pointer" title="Previous page">◀</button>
+            <span class="flex items-center gap-1">
+              <input id="pageJumpA" type="number" min="1" value="1" aria-label="Go to page" title="Enter page number" class="w-14 px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-center" />
+              <span id="pageInfoA">/ 1</span>
+              <button id="goPageA" type="button" class="px-2 py-0.5 rounded bg-indigo-600 text-white cursor-pointer">Go</button>
+            </span>
+            <button id="nextPageA" type="button" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 cursor-pointer" title="Next page">▶</button>
           </div>
           <div class="flex items-center gap-1.5">
             <button id="zoomOutA" type="button" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 cursor-pointer">−</button>
@@ -478,7 +482,7 @@
           <div class="flex items-center gap-1">
             <button type="button" data-send-book="B" class="px-2 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-[11px] font-semibold cursor-pointer">→ WB</button>
             <label class="cursor-pointer px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">
-              Open<input id="fileInputB" type="file" class="hidden" accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp" />
+              Open<input id="fileInputB" type="file" class="hidden" accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.html,.htm,.txt,.md,.png,.jpg,.jpeg,.webp" />
             </label>
             <button type="button" data-panel-action="min" data-panel="B" class="px-1.5 py-1 rounded text-xs hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer">_</button>
             <button type="button" data-panel-action="max" data-panel="B" class="px-1.5 py-1 rounded text-xs hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer">□</button>
@@ -494,9 +498,13 @@
         </div>
         <div class="flex-none bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-3 py-1.5 flex items-center justify-between text-xs">
           <div class="flex items-center gap-1.5">
-            <button id="prevPageB" type="button" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 cursor-pointer">◀</button>
-            <span id="pageInfoB">1 / 1</span>
-            <button id="nextPageB" type="button" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 cursor-pointer">▶</button>
+            <button id="prevPageB" type="button" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 cursor-pointer" title="Previous page">◀</button>
+            <span class="flex items-center gap-1">
+              <input id="pageJumpB" type="number" min="1" value="1" aria-label="Go to page" title="Enter page number" class="w-14 px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-center" />
+              <span id="pageInfoB">/ 1</span>
+              <button id="goPageB" type="button" class="px-2 py-0.5 rounded bg-indigo-600 text-white cursor-pointer">Go</button>
+            </span>
+            <button id="nextPageB" type="button" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 cursor-pointer" title="Next page">▶</button>
           </div>
           <div class="flex items-center gap-1.5">
             <button id="zoomOutB" type="button" class="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 cursor-pointer">−</button>
@@ -633,10 +641,10 @@
             <button id="btnCloseBookDrawer" type="button" class="text-slate-400 hover:text-slate-600 text-lg leading-none cursor-pointer">&times;</button>
           </div>
           <label class="cursor-pointer w-full text-center px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">
-            Load File into Book A<input id="wbDrawerFileA" type="file" class="hidden" accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp" />
+            Load File into Book A<input id="wbDrawerFileA" type="file" class="hidden" accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.html,.htm,.txt,.md,.png,.jpg,.jpeg,.webp" />
           </label>
           <label class="cursor-pointer w-full text-center px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">
-            Load File into Book B<input id="wbDrawerFileB" type="file" class="hidden" accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp" />
+            Load File into Book B<input id="wbDrawerFileB" type="file" class="hidden" accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.html,.htm,.txt,.md,.png,.jpg,.jpeg,.webp" />
           </label>
           <button id="btnOpenBookshelf" type="button" class="w-full px-3 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shadow-sm">📚 Supabase Book Directory</button>
           <p class="text-[10px] text-slate-500 dark:text-slate-400">Save books in cloud storage, reopen them in Book A or B, and download anytime.</p>
@@ -1068,7 +1076,7 @@
         <div class="rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/70 dark:bg-indigo-950/30 p-3 space-y-2">
           <div class="text-xs font-bold">Add a book to your directory</div>
           <input id="bookshelfTitle" type="text" placeholder="Book title (optional — file name will be used)" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"/>
-          <input id="bookshelfFile" type="file" accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp" class="block w-full text-xs"/>
+          <input id="bookshelfFile" type="file" accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.html,.htm,.txt,.md,.png,.jpg,.jpeg,.webp" class="block w-full text-xs"/>
           <button id="btnUploadBook" type="button" class="w-full px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Upload book to Supabase</button>
         </div>
         <div class="flex items-center justify-between gap-2"><h3 class="text-xs font-bold">Saved books</h3><button id="btnRefreshBookshelf" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold">↻ Refresh</button></div>
@@ -1199,8 +1207,8 @@
       docSplit: 'side',
       supabaseClient: null,
       panelState: {
-        A: { open: true, minimized: false, maximized: false, page: 1, totalPages: 1, zoom: 1, pdfDoc: null },
-        B: { open: true, minimized: false, maximized: false, page: 1, totalPages: 1, zoom: 1, pdfDoc: null },
+        A: { open: true, minimized: false, maximized: false, page: 1, totalPages: 1, zoom: 1, pdfDoc: null, pptSlides: null },
+        B: { open: true, minimized: false, maximized: false, page: 1, totalPages: 1, zoom: 1, pdfDoc: null, pptSlides: null },
       },
       wb: {
         tool: 'pen', color: '#0f172a', size: 3, isDrawing: false, currentStroke: null,
@@ -3028,11 +3036,27 @@
       const viewer = document.getElementById(`viewer${key}`); viewer.innerHTML = ''; viewer.appendChild(c);
     }
 
+    async function goToDocumentPage(key, requestedPage) {
+      const st = appState.panelState[key];
+      const page = Math.max(1, Math.min(st.totalPages || 1, Math.floor(Number(requestedPage) || 1)));
+      st.page = page;
+      const jump = document.getElementById(`pageJump${key}`);
+      if (jump) jump.value = String(page);
+      document.getElementById(`pageInfo${key}`).textContent = `/ ${st.totalPages || 1}`;
+      if (st.pdfDoc) { await renderPdfPage(key); return; }
+      if (st.pptSlides) {
+        const viewer = document.getElementById(`viewer${key}`);
+        viewer.innerHTML = st.pptSlides[page - 1] || '<p>Slide unavailable.</p>' ;
+        return;
+      }
+    }
+
     async function loadFileIntoPanel(file, key) {
       if (!file) return;
       const st = appState.panelState[key], viewer = document.getElementById(`viewer${key}`);
       document.getElementById(`fileName${key}`).textContent = file.name;
-      st.pdfDoc = null; st.page = 1; st.totalPages = 1;
+      st.pdfDoc = null; st.pptSlides = null; st.page = 1; st.totalPages = 1;
+      document.getElementById(`pageJump${key}`).value = '1';
       const ext = file.name.split('.').pop().toLowerCase();
       try {
         if (ext === 'pdf' && window.pdfjsLib) {
@@ -3051,18 +3075,32 @@
           renderSheet(wb.SheetNames[0]);
         } else if (ext === 'pptx' && window.JSZip) {
           const zip = await window.JSZip.loadAsync(await file.arrayBuffer()), slides = Object.keys(zip.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort();
-          let html = '';
+          st.pptSlides = [];
           for (let i = 0; i < slides.length; i++) {
             const xml = await zip.files[slides[i]].async('string');
-            html += `<div class="p-3 mb-3 rounded-xl border border-slate-200 dark:border-slate-700"><b>Slide ${i + 1}:</b> ${escapeHtml([...xml.matchAll(/<a:t>([^<]+)<\/a:t>/g)].map(m => m[1]).join(' '))}</div>`;
+            st.pptSlides.push(`<div class="p-4 rounded-xl border border-slate-200 dark:border-slate-700"><div class="text-xs font-bold text-indigo-600 mb-3">SLIDE ${i + 1} / ${slides.length}</div><div class="text-base leading-relaxed">${escapeHtml([...xml.matchAll(/<a:t>([^<]+)<\/a:t>/g)].map(m => m[1]).join(' '))}</div></div>`);
           }
-          viewer.innerHTML = html || '<p>Empty presentation.</p>';
+          st.totalPages = st.pptSlides.length;
+          viewer.innerHTML = st.pptSlides[0] || '<p>Empty presentation.</p>';
         } else if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) {
           viewer.innerHTML = `<img src="${URL.createObjectURL(file)}" alt="${escapeHtml(file.name)}" class="max-w-full h-auto rounded-xl mx-auto" />`;
+        } else if (['html', 'htm'].includes(ext)) {
+          // Render HTML in an isolated sandboxed frame so its scripts cannot access
+          // the parent dashboard, Supabase client, or local browser storage.
+          const htmlText = await file.text();
+          const frame = document.createElement('iframe');
+          frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals');
+          frame.setAttribute('title', `HTML document: ${file.name}`);
+          frame.className = 'w-full min-h-[70vh] bg-white rounded-xl border border-slate-200';
+          frame.style.height = 'min(78vh, 900px)';
+          frame.srcdoc = htmlText;
+          viewer.innerHTML = '';
+          viewer.appendChild(frame);
         } else {
           viewer.innerHTML = `<pre class="whitespace-pre-wrap text-xs font-mono">${escapeHtml(await file.text())}</pre>`;
         }
-        document.getElementById(`pageInfo${key}`).textContent = `${st.page} / ${st.totalPages}`;
+        document.getElementById(`pageJump${key}`).value = String(st.page);
+        document.getElementById(`pageInfo${key}`).textContent = `/ ${st.totalPages}`;
         document.getElementById(`zoomLabel${key}`).textContent = `${Math.round(st.zoom * 100)}%`;
       } catch (err) { viewer.innerHTML = `<p class="text-rose-600 text-xs">${escapeHtml(err.message)}</p>`; }
     }
@@ -3384,8 +3422,10 @@
       ['A', 'B'].forEach(k => {
         safeOn(`fileInput${k}`, 'change', (e) => loadFileIntoPanel(e.target.files[0], k));
         safeOn(`wbDrawerFile${k}`, 'change', (e) => loadFileIntoPanel(e.target.files[0], k));
-        safeOn(`prevPage${k}`, 'click', () => { const st = appState.panelState[k]; if (st.page > 1) { st.page--; renderPdfPage(k); document.getElementById(`pageInfo${k}`).textContent = `${st.page} / ${st.totalPages}`; } });
-        safeOn(`nextPage${k}`, 'click', () => { const st = appState.panelState[k]; if (st.page < st.totalPages) { st.page++; renderPdfPage(k); document.getElementById(`pageInfo${k}`).textContent = `${st.page} / ${st.totalPages}`; } });
+        safeOn(`prevPage${k}`, 'click', () => { const st = appState.panelState[k]; if (st.page > 1) goToDocumentPage(k, st.page - 1); });
+        safeOn(`nextPage${k}`, 'click', () => { const st = appState.panelState[k]; if (st.page < st.totalPages) goToDocumentPage(k, st.page + 1); });
+        safeOn(`goPage${k}`, 'click', () => goToDocumentPage(k, document.getElementById(`pageJump${k}`).value));
+        safeOn(`pageJump${k}`, 'keydown', (e) => { if (e.key === 'Enter') goToDocumentPage(k, e.target.value); });
         safeOn(`zoomOut${k}`, 'click', () => { const st = appState.panelState[k]; st.zoom = Math.max(0.5, st.zoom - 0.1); document.getElementById(`zoomLabel${k}`).textContent = `${Math.round(st.zoom * 100)}%`; if (st.pdfDoc) renderPdfPage(k); });
         safeOn(`zoomIn${k}`, 'click', () => { const st = appState.panelState[k]; st.zoom = Math.min(2.5, st.zoom + 0.1); document.getElementById(`zoomLabel${k}`).textContent = `${Math.round(st.zoom * 100)}%`; if (st.pdfDoc) renderPdfPage(k); });
         const dz = document.getElementById(`dropZone${k}`);
